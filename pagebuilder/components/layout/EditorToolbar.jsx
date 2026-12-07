@@ -4,13 +4,14 @@ import hexcodeLogo from "../../../assets/img/logo/HexCode Logo.png";
 
 // Samler genvejen til globale indstillinger og krydset tilbage til WordPress.
 // I denne version er begge genveje en del af layoutet.
-export default function EditorToolbar() {
+export default function EditorToolbar({ onOpenGlobalSettings }) {
   return (
     // Globale indstillinger.
     // Lilla Baggrund [#a704ec] og Hvid Tekst - Slide Out effekt som viser tekst når man hover.
     <header className="flex items-center border-b border-[#3b434d] bg-[#252a31] px-3 py-2">
       <button
         type="button"
+        onClick={onOpenGlobalSettings}
         aria-label="Globale indstillinger for webstedet"
         className="group inline-flex h-10 items-center rounded-md bg-slate-100 px-2
           transition-colors duration-200 motion-reduce:transition-none
