@@ -1,0 +1,104 @@
+<?php
+
+/**
+ * Plugin Name: Hexcode Page Builder
+ * Description: En selvstændig visuel sideeditor til WordPress.
+ */
+
+// ABSPATH er defineret, når WordPress har indlæst filen. Direkte adgang stopper ved exit.
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+// Knyt action=hexcode_edit på admin-post.php til hexcode_render_editor() for indloggede brugere.
+add_action('admin_post_hexcode_edit', 'hexcode_render_editor');
+
+function hexcode_render_editor()
+{
+    // Læs post_id fra URL'en og kontrollér, at værdien er et heltal.
+    $post_id = filter_input(INPUT_GET, 'post_id', FILTER_VALIDATE_INT);
+    // Slå kun siden op i WordPress, hvis ID'et er positivt.
+    $page = $post_id > 0 ? get_post($post_id) : null;
+
+    // Giv HTTP 404, hvis ID'et ikke peger på en aktiv WordPress-side.
+    if (! $page || 'page' !== $page->post_type || 'trash' === $page->post_status) {
+        wp_die('Siden findes ikke.', '', array('response' => 404));
+    }
+
+    // Kontrollér brugerens redigeringsret til netop dette ID, også ved direkte adgang til URL'en.
+    if (! current_user_can('edit_post', $page->ID)) {
+        wp_die('Du har ikke adgang til at redigere denne side.', '', array('response' => 403));
+    }
+
+    // Læs filnavnene for det build, der starter fra index.html.
+    $manifest_path = plugin_dir_path(__FILE__) . 'dist/.vite/manifest.json';
+    $manifest = is_readable($manifest_path)
+        ? json_decode(file_get_contents($manifest_path), true)
+        : null;
+    $editor_assets = $manifest['index.html'] ?? array();
+
+    if (empty($editor_assets['file'])) {
+        wp_die('Hexcodes editor-build mangler. Byg editoren, og kopiér dist-mappen til pluginet.');
+    }
+
+    // Browseren skal have en URL til filerne i pluginets dist-mappe.
+    $build_url = plugin_dir_url(__FILE__) . 'dist/';
+?>
+    <!doctype html>
+    <html <?php language_attributes(); ?>>
+
+    <head>
+        <meta charset="<?php bloginfo('charset'); ?>">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <!-- Denne title sætter navnet i browserfanen. esc_html() gør sidetitlen sikker som HTML-tekst. -->
+        <title><?php echo esc_html($page->post_title); ?> – Hexcode</title>
+        <?php foreach ($editor_assets['css'] ?? array() as $css_file) : ?>
+            <link rel="stylesheet" href="<?php echo esc_url($build_url . $css_file); ?>">
+        <?php endforeach; ?>
+        <script type="module" src="<?php echo esc_url($build_url . $editor_assets['file']); ?>"></script>
+    </head>
+
+    <body>
+        <!-- React finder monteringspunktet via id. data-post-id og data-page-title gør sidens værdier tilgængelige i JavaScript. -->
+        <div
+            id="hexcode-editor"
+            data-post-id="<?php echo esc_attr($page->ID); ?>"
+            data-page-title="<?php echo esc_attr($page->post_title); ?>"></div>
+    </body>
+
+    </html>
+<?php
+    exit;
+}
+
+// 10 er filterets prioritet. 2 betyder, at callbacken får både $actions og $post.
+add_filter('page_row_actions', 'hexcode_add_page_editor_link', 10, 2);
+
+function hexcode_add_page_editor_link($actions, $post)
+{
+    // Behold rækkens eksisterende links, hvis siden er i papirkurven, eller brugeren mangler adgang.
+    if (
+        'page' !== $post->post_type ||
+        'trash' === $post->post_status ||
+        ! current_user_can('edit_post', $post->ID)
+    ) {
+        return $actions;
+    }
+
+    // Byg editorens URL. action vælger hooken, og post_id fortæller, hvilken side der skal åbnes.
+    $url = add_query_arg(
+        array(
+            'action'  => 'hexcode_edit',
+            'post_id' => $post->ID,
+        ),
+        admin_url('admin-post.php')
+    );
+
+    // Sæt det nye link ind i rækkens handlingsliste. esc_url() klargør adressen til href.
+    $actions['hexcode_edit'] = sprintf(
+        '<a href="%s">Rediger med Hexcode</a>',
+        esc_url($url)
+    );
+
+    return $actions;
+}

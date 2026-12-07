@@ -16,12 +16,13 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <EditorToolbar
-        onOpenGlobalSettings={() => {
-          setActivePanel("globalSettings");
-          setIsPanelOpen(true);
-        }}
-      />
+<EditorToolbar
+  pageTitle="Forside"
+  onOpenGlobalSettings={() => {
+    setActivePanel("globalSettings");
+    setIsPanelOpen(true);
+  }}
+/>
 
       {/* Gridet animerer panelets plads, så previewet udvider sig samtidig.
           Panelet bliver i DOM'en under animationen. Inert forhindrer fokus og klik, når det er lukket. */}
