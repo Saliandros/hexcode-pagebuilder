@@ -30,6 +30,9 @@ function hexcode_render_editor()
         wp_die('Du har ikke adgang til at redigere denne side.', '', array('response' => 403));
     }
 
+    // Hent previewadressen for den side, brugeren må redigere.
+    $preview_url = get_preview_post_link($page, array('hexcode_preview' => '1'));
+
     // Læs filnavnene for det build, der starter fra index.html.
     $manifest_path = plugin_dir_path(__FILE__) . 'dist/.vite/manifest.json';
     $manifest = is_readable($manifest_path)
@@ -63,7 +66,10 @@ function hexcode_render_editor()
         <div
             id="hexcode-editor"
             data-post-id="<?php echo esc_attr($page->ID); ?>"
-            data-page-title="<?php echo esc_attr($page->post_title); ?>"></div>
+            data-page-title="<?php echo esc_attr($page->post_title); ?>"
+            data-preview-url="<?php echo esc_url($preview_url); ?>"
+            data-return-url="<?php echo esc_url(admin_url('edit.php?post_type=page')); ?>"
+        ></div>
     </body>
 
     </html>
@@ -101,4 +107,16 @@ function hexcode_add_page_editor_link($actions, $post)
     );
 
     return $actions;
+}
+
+// Skjul adminbjælken, når WordPress renderer en side til Hexcodes preview.
+add_filter('show_admin_bar', 'hexcode_hide_preview_admin_bar');
+
+function hexcode_hide_preview_admin_bar($show_admin_bar)
+{
+    if ('1' === filter_input(INPUT_GET, 'hexcode_preview')) {
+        return false;
+    }
+
+    return $show_admin_bar;
 }

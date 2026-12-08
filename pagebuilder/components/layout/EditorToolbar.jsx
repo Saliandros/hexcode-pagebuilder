@@ -4,7 +4,11 @@ import hexcodeLogo from "../../../assets/img/logo/HexCode Logo.png";
 
 // Samler genvejen til globale indstillinger og krydset tilbage til WordPress.
 // I denne version er begge genveje en del af layoutet.
-export default function EditorToolbar({ onOpenGlobalSettings, pageTitle }) {
+export default function EditorToolbar({
+  onOpenGlobalSettings,
+  pageTitle,
+  returnUrl,
+}) {
   return (
     // Globale indstillinger.
     // Lilla Baggrund [#a704ec] og Hvid Tekst - Slide Out effekt som viser tekst når man hover.
@@ -41,20 +45,20 @@ export default function EditorToolbar({ onOpenGlobalSettings, pageTitle }) {
         {pageTitle}
       </p>
       {/* Tilbage til WordPress. Det grå kryds får en lys baggrund, når musen føres over knappen. */}
-      <button
-        type="button"
+      {/* WordPress leverer adressen til sidelisten, som krydset fører tilbage til. */}
+      <a
+        href={returnUrl}
         aria-label="Tilbage til WordPress"
         title="Tilbage til WordPress"
         className="ml-auto grid size-10 place-items-center rounded-md
-  bg-[#414b57] text-white
-  transition-colors duration-150 motion-reduce:transition-none
-  hover:bg-red-700 hover:text-white
-  focus-visible:bg-[#556170]
-  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        disabled
+        bg-[#414b57] text-white
+        transition-colors duration-150 motion-reduce:transition-none
+        hover:bg-red-700 hover:text-white
+        focus-visible:bg-red-700
+        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         <X aria-hidden="true" size={20} />
-      </button>
+      </a>
     </header>
   );
 }
