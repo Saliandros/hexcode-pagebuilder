@@ -1,0 +1,12 @@
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import App from './app.jsx'
+import '@fontsource-variable/montserrat'
+import './styles.css'
+
+// WordPress lægger den valgte sides titel på monteringspunktet.
+// Ved lokal udvikling uden WordPress bruges "Forside" som eksempel.
+const editorElement = document.getElementById('hexcode-editor')
+const pageTitle = editorElement.dataset.pageTitle ?? 'Forside'
+
+createRoot(editorElement).render(<App pageTitle={pageTitle} />)
