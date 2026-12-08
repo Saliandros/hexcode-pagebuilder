@@ -1,9 +1,16 @@
 import React from "react";
 
-export default function PreviewCanvas() {
-  // Forhåndsvisningen viser siden kant til kant.
-  // Afstande og øvrig styling kommer fra den side, der vises.
+export default function PreviewCanvas({ previewUrl }) {
+  // Vis WordPress-siden kant til kant i previewets egen ramme.
   return (
-    <main aria-label="Forhåndsvisning" className="min-h-72 min-w-0 bg-white" />
+    <main aria-label="Forhåndsvisning" className="relative min-h-72 min-w-0 bg-white">
+      {previewUrl && (
+        <iframe
+          title="Forhåndsvisning af WordPress-siden"
+          src={previewUrl}
+          className="absolute inset-0 h-full w-full border-0"
+        />
+      )}
+    </main>
   );
 }

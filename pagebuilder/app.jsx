@@ -6,7 +6,7 @@ import PreviewCanvas from "./components/layout/PreviewCanvas.jsx";
 import GlobalSettingsPanel from "./components/layout/GlobalSettingsPanel.jsx";
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
-export default function App({ pageTitle }) {
+export default function App({ pageTitle, previewUrl, returnUrl }) {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("elements");
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
@@ -18,6 +18,7 @@ export default function App({ pageTitle }) {
     <div className="flex min-h-dvh flex-col">
       <EditorToolbar
         pageTitle={pageTitle}
+        returnUrl={returnUrl}
         onOpenGlobalSettings={() => {
           setActivePanel("globalSettings");
           setIsPanelOpen(true);
@@ -77,7 +78,7 @@ export default function App({ pageTitle }) {
           >
             <PanelIcon size={12} aria-hidden="true" />
           </button>
-          <PreviewCanvas />
+          <PreviewCanvas previewUrl={previewUrl} />
         </div>
       </div>
     </div>
