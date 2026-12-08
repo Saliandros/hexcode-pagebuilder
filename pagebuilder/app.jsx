@@ -6,7 +6,7 @@ import PreviewCanvas from "./components/layout/PreviewCanvas.jsx";
 import GlobalSettingsPanel from "./components/layout/GlobalSettingsPanel.jsx";
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
-export default function App() {
+export default function App({ pageTitle }) {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("elements");
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
@@ -16,13 +16,13 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-<EditorToolbar
-  pageTitle="Forside"
-  onOpenGlobalSettings={() => {
-    setActivePanel("globalSettings");
-    setIsPanelOpen(true);
-  }}
-/>
+      <EditorToolbar
+        pageTitle={pageTitle}
+        onOpenGlobalSettings={() => {
+          setActivePanel("globalSettings");
+          setIsPanelOpen(true);
+        }}
+      />
 
       {/* Gridet animerer panelets plads, så previewet udvider sig samtidig.
           Panelet bliver i DOM'en under animationen. Inert forhindrer fokus og klik, når det er lukket. */}
