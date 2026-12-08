@@ -3,9 +3,11 @@ import { ArrowLeft } from "lucide-react";
 
 export default function GlobalSettingsPanel({ onBack }) {
   return (
-    <aside className="bg-[#faf5ff] p-4">
+    <aside aria-labelledby="global-settings-heading" className="bg-[#faf5ff] p-4">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-sm font-semibold">Globale indstillinger</h2>
+        <h2 id="global-settings-heading" className="text-sm font-semibold">
+          Globale indstillinger
+        </h2>
 
         <button
           type="button"

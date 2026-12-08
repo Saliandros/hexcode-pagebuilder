@@ -4,15 +4,56 @@ import EditorToolbar from "./components/layout/EditorToolbar.jsx";
 import ElementPanel from "./components/layout/ElementPanel.jsx";
 import PreviewCanvas from "./components/layout/PreviewCanvas.jsx";
 import GlobalSettingsPanel from "./components/layout/GlobalSettingsPanel.jsx";
+import SectionSettingsPanel from "./components/layout/SectionSettingsPanel.jsx";
+
+const DEFAULT_SECTION_SETTINGS = {
+  fullWidth: false,
+  backgroundColor: "#faf5ff",
+  backgroundOpacity: 100,
+};
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
 export default function App({ pageTitle, previewUrl, returnUrl }) {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("elements");
+  const [sections, setSections] = useState([]);
+  const [selectedSectionId, setSelectedSectionId] = useState(null);
+  const selectedSection = sections.find((section) => section.id === selectedSectionId);
+
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
-  const panelLabel = isPanelOpen
-    ? "Skjul sidepanelet"
-    : "Vis sidepanelet";
+  const panelLabel = isPanelOpen ? "Skjul sidepanelet" : "Vis sidepanelet";
+
+  function addSection() {
+    const section = { id: crypto.randomUUID(), ...DEFAULT_SECTION_SETTINGS };
+    setSections((current) => [...current, section]);
+  }
+
+  // Sektionsindstillingerne bruger ID'et fra den sektion, der blev valgt i previewet.
+  function selectSection(sectionId) {
+    setSelectedSectionId(sectionId);
+    setActivePanel("sectionSettings");
+    setIsPanelOpen(true);
+  }
+
+  function closeSectionSettings() {
+    setSelectedSectionId(null);
+    setActivePanel("elements");
+  }
+
+  function updateSelectedSection(settings) {
+    setSections((current) =>
+      current.map((section) =>
+        section.id === selectedSectionId ? { ...section, ...settings } : section,
+      ),
+    );
+  }
+
+  function removeSelectedSection() {
+    setSections((current) =>
+      current.filter((section) => section.id !== selectedSectionId),
+    );
+    closeSectionSettings();
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -45,21 +86,27 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
             }`}
         >
           {/* Panelets indhold beholder sin bredde, mens kolonnen animeres. */}
-          <div className="grid min-h-0 overflow-hidden">
-            <div
-              className={`grid md:w-64 md:motion-safe:transition-transform
-                md:duration-300 md:ease-in-out ${
-                  isPanelOpen ? "" : "md:-translate-x-full"
-                }`}
-            >
-              {activePanel === "globalSettings" ? (
-                <GlobalSettingsPanel
-                  onBack={() => setActivePanel("elements")}
-                />
-              ) : (
-                <ElementPanel />
-              )}
-            </div>
+          <div
+            className={`grid min-h-0 overflow-hidden md:w-64 md:motion-safe:transition-transform
+              md:duration-300 md:ease-in-out ${
+                isPanelOpen ? "" : "md:-translate-x-full"
+              }`}
+          >
+            {activePanel === "globalSettings" ? (
+              <GlobalSettingsPanel onBack={() => setActivePanel("elements")} />
+            ) : activePanel === "sectionSettings" && selectedSection ? (
+              <SectionSettingsPanel
+                onBack={closeSectionSettings}
+                onRemove={removeSelectedSection}
+                fullWidth={selectedSection.fullWidth}
+                onFullWidthChange={(fullWidth) => updateSelectedSection({ fullWidth })}
+                backgroundColor={selectedSection.backgroundColor}
+                backgroundOpacity={selectedSection.backgroundOpacity}
+                onBackgroundChange={updateSelectedSection}
+              />
+            ) : (
+              <ElementPanel />
+            )}
           </div>
         </div>
 
@@ -78,7 +125,13 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
           >
             <PanelIcon size={12} aria-hidden="true" />
           </button>
-          <PreviewCanvas previewUrl={previewUrl} />
+          <PreviewCanvas
+            previewUrl={previewUrl}
+            sections={sections}
+            selectedSectionId={activePanel === "sectionSettings" ? selectedSectionId : null}
+            onAddSection={addSection}
+            onSelectSection={selectSection}
+          />
         </div>
       </div>
     </div>
