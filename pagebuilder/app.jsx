@@ -10,6 +10,7 @@ const DEFAULT_SECTION_SETTINGS = {
   fullWidth: false,
   backgroundColor: "#faf5ff",
   backgroundOpacity: 100,
+  columns: 1,
   margin: {},
   padding: { top: 16, right: 16, bottom: 16, left: 16 },
 };
@@ -20,13 +21,19 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   const [activePanel, setActivePanel] = useState("elements");
   const [sections, setSections] = useState([]);
   const [selectedSectionId, setSelectedSectionId] = useState(null);
-  const selectedSection = sections.find((section) => section.id === selectedSectionId);
+  const selectedSection = sections.find(
+    (section) => section.id === selectedSectionId,
+  );
 
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
   const panelLabel = isPanelOpen ? "Skjul sidepanelet" : "Vis sidepanelet";
 
   function addSection(parentId = null) {
-    const section = { id: crypto.randomUUID(), parentId, ...DEFAULT_SECTION_SETTINGS };
+    const section = {
+      id: crypto.randomUUID(),
+      parentId,
+      ...DEFAULT_SECTION_SETTINGS,
+    };
     setSections((current) =>
       parentId === null || current.some((item) => item.id === parentId)
         ? [...current, section]
@@ -49,7 +56,9 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   function updateSelectedSection(settings) {
     setSections((current) =>
       current.map((section) =>
-        section.id === selectedSectionId ? { ...section, ...settings } : section,
+        section.id === selectedSectionId
+          ? { ...section, ...settings }
+          : section,
       ),
     );
   }
@@ -115,7 +124,13 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
                 onBack={closeSectionSettings}
                 onRemove={removeSelectedSection}
                 fullWidth={selectedSection.fullWidth}
-                onFullWidthChange={(fullWidth) => updateSelectedSection({ fullWidth })}
+                onFullWidthChange={(fullWidth) =>
+                  updateSelectedSection({ fullWidth })
+                }
+                columns={selectedSection.columns}
+                onColumnsChange={(columns) =>
+                  updateSelectedSection({ columns })
+                }
                 backgroundColor={selectedSection.backgroundColor}
                 backgroundOpacity={selectedSection.backgroundOpacity}
                 onBackgroundChange={updateSelectedSection}
@@ -147,7 +162,9 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
           <PreviewCanvas
             previewUrl={previewUrl}
             sections={sections}
-            selectedSectionId={activePanel === "sectionSettings" ? selectedSectionId : null}
+            selectedSectionId={
+              activePanel === "sectionSettings" ? selectedSectionId : null
+            }
             onAddSection={addSection}
             onSelectSection={selectSection}
           />

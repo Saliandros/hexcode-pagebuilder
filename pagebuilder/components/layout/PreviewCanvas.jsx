@@ -94,19 +94,19 @@ export default function PreviewCanvas({
     onAddSection(parentId);
   }
 
-  function renderSections(siblings, parentNumber = "") {
+  function renderSections(siblings, parentNumber = "", inGrid = false) {
     return siblings.map((section, index) => {
       const previousSection = siblings[index - 1];
       const isSelected = section.id === selectedSectionId;
       const isDropTarget = section.id === dropTargetId;
       const children = sectionsByParent.get(section.id) ?? [];
       const sectionNumber = parentNumber ? `${parentNumber}.${index + 1}` : `${index + 1}`;
-      const { fullWidth, margin, padding } = section;
+      const { fullWidth, margin, padding, columns = 1 } = section;
       const usePreviewWidth = fullWidth && !parentNumber;
       // En sektion i fuld bredde støder op til naboen eller previewets top.
-      const topSpacing = fullWidth || previousSection?.fullWidth
-        ? "0px"
-        : previousSection ? "0.75rem" : parentNumber ? "0px" : "1.5rem";
+      const topSpacing = inGrid || fullWidth || previousSection?.fullWidth
+  ? "0px"
+  : previousSection ? "0.75rem" : parentNumber ? "0px" : "1.5rem";
       const gutter = fullWidth || parentNumber ? "0px" : "1.5rem";
       const marginLeft = margin.left == null ? gutter : `${margin.left}px`;
 
@@ -133,11 +133,25 @@ export default function PreviewCanvas({
             padding: `${padding.top}px ${padding.right}px ${padding.bottom}px ${padding.left}px`,
           }}
         >
-          <div className={`flex min-h-16 min-w-0 flex-col outline-1 outline-dashed -outline-offset-1 ${
-            isDropTarget ? "outline-[#a704ec] bg-purple-100/40" : isSelected ? "outline-slate-400" : "outline-transparent"
-          }`}>
-            {renderSections(children, sectionNumber)}
-          </div>
+          <div
+  className={`grid min-h-16 min-w-0 outline-1 outline-dashed -outline-offset-1 ${
+    isDropTarget
+      ? "outline-[#a704ec] bg-purple-100/40"
+      : isSelected
+        ? "outline-slate-400"
+        : "outline-transparent"
+  }`}
+  style={{
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+    backgroundImage:
+      (isSelected || isDropTarget) && columns > 1
+        ? "linear-gradient(to right, transparent calc(100% - 1px), #94a3b8 0)"
+        : undefined,
+    backgroundSize: `${100 / columns}% 100%`,
+  }}
+>
+  {renderSections(children, sectionNumber, columns > 1)}
+</div>
           <button
             type="button"
             onClick={() => onSelectSection(section.id)}
