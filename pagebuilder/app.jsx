@@ -10,6 +10,8 @@ const DEFAULT_SECTION_SETTINGS = {
   fullWidth: false,
   backgroundColor: "#faf5ff",
   backgroundOpacity: 100,
+  margin: {},
+  padding: { top: 16, right: 16, bottom: 16, left: 16 },
 };
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
@@ -23,9 +25,13 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
   const panelLabel = isPanelOpen ? "Skjul sidepanelet" : "Vis sidepanelet";
 
-  function addSection() {
-    const section = { id: crypto.randomUUID(), ...DEFAULT_SECTION_SETTINGS };
-    setSections((current) => [...current, section]);
+  function addSection(parentId = null) {
+    const section = { id: crypto.randomUUID(), parentId, ...DEFAULT_SECTION_SETTINGS };
+    setSections((current) =>
+      parentId === null || current.some((item) => item.id === parentId)
+        ? [...current, section]
+        : current,
+    );
   }
 
   // Sektionsindstillingerne bruger ID'et fra den sektion, der blev valgt i previewet.
@@ -49,9 +55,19 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   }
 
   function removeSelectedSection() {
-    setSections((current) =>
-      current.filter((section) => section.id !== selectedSectionId),
-    );
+    setSections((current) => {
+      const byId = new Map(current.map((section) => [section.id, section]));
+
+      // Fjern også undersektioner, så deres indhold ikke ender uden en forælder.
+      return current.filter((section) => {
+        let ancestor = section;
+        while (ancestor) {
+          if (ancestor.id === selectedSectionId) return false;
+          ancestor = byId.get(ancestor.parentId);
+        }
+        return true;
+      });
+    });
     closeSectionSettings();
   }
 
@@ -103,6 +119,9 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
                 backgroundColor={selectedSection.backgroundColor}
                 backgroundOpacity={selectedSection.backgroundOpacity}
                 onBackgroundChange={updateSelectedSection}
+                margin={selectedSection.margin}
+                padding={selectedSection.padding}
+                onSpacingChange={updateSelectedSection}
               />
             ) : (
               <ElementPanel />

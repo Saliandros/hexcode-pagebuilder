@@ -56,7 +56,7 @@ function hexcode_render_editor()
         <!-- Denne title sætter navnet i browserfanen. esc_html() gør sidetitlen sikker som HTML-tekst. -->
         <title><?php echo esc_html($page->post_title); ?> – Hexcode</title>
         <?php foreach ($editor_assets['css'] ?? array() as $css_file) : ?>
-            <link rel="stylesheet" href="<?php echo esc_url($build_url . $css_file); ?>">
+            <link rel="stylesheet" data-hexcode-editor-css href="<?php echo esc_url($build_url . $css_file); ?>">
         <?php endforeach; ?>
         <script type="module" src="<?php echo esc_url($build_url . $editor_assets['file']); ?>"></script>
     </head>
@@ -119,4 +119,30 @@ function hexcode_hide_preview_admin_bar($show_admin_bar)
     }
 
     return $show_admin_bar;
+}
+
+// Tilføj Hexcodes monteringspunkt, når WordPress viser sidens indhold i previewet.
+add_filter('the_content', 'hexcode_add_preview_mount', 20);
+
+function hexcode_add_preview_mount($content)
+{
+    if (
+        '1' !== filter_input(INPUT_GET, 'hexcode_preview') ||
+        ! is_preview() ||
+        ! is_singular('page') ||
+        ! is_main_query() ||
+        ! in_the_loop()
+    ) {
+        return $content;
+    }
+
+    // Kontrollér, at indholdet tilhører den valgte side, og at brugeren må redigere den.
+    $page_id = get_queried_object_id();
+
+    if (get_the_ID() !== $page_id || ! current_user_can('edit_post', $page_id)) {
+        return $content;
+    }
+
+    // Placér Hexcode først i temaets indholdsområde og behold det eksisterende indhold bagefter.
+    return '<div id="hexcode-preview-root"></div>' . $content;
 }
