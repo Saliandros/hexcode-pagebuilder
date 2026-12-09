@@ -1,0 +1,177 @@
+<?php
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+add_action('wp_ajax_hexcode_save_layout', 'hexcode_save_layout');
+
+function hexcode_save_layout()
+{
+    if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '')) {
+        wp_send_json_error(array('message' => 'Gemning kræver en POST-forespørgsel.'), 405);
+    }
+
+    $page_id = filter_input(INPUT_POST, 'post_id', FILTER_VALIDATE_INT);
+    $page = $page_id > 0 ? get_post($page_id) : null;
+
+    if (! $page || 'page' !== $page->post_type || 'trash' === $page->post_status) {
+        wp_send_json_error(array('message' => 'Siden findes ikke.'), 404);
+    }
+
+    // Kontrollér både redigeringsretten og noncen for den konkrete side.
+    $nonce = filter_input(INPUT_POST, 'nonce');
+    if (! is_string($nonce) || ! wp_verify_nonce($nonce, 'hexcode_save_layout_' . $page_id)
+        || ! current_user_can('edit_post', $page_id)) {
+        wp_send_json_error(array('message' => 'Gemning blev afvist. Genindlæs editoren, og prøv igen.'), 403);
+    }
+
+    $json = isset($_POST['sections']) && is_string($_POST['sections'])
+        ? wp_unslash($_POST['sections'])
+        : '';
+    $sections = strlen($json) <= 1024 * 1024 && '[' === substr(ltrim($json), 0, 1)
+        ? hexcode_validate_sections(json_decode($json, true, 16))
+        : null;
+
+    if (null === $sections) {
+        wp_send_json_error(array('message' => 'Layoutet indeholder ugyldige sektionsdata.'), 400);
+    }
+
+    // update_post_meta() returnerer også false, hvis layoutet allerede er gemt uændret.
+    if (false === update_post_meta($page_id, '_hexcode_sections', $sections)
+        && get_post_meta($page_id, '_hexcode_sections', true) !== $sections) {
+        wp_send_json_error(array('message' => 'WordPress kunne ikke gemme layoutet. Prøv igen.'), 500);
+    }
+
+    wp_send_json_success();
+}
+
+// Byg en kontrolleret liste med de felter, editoren og den offentlige side bruger.
+function hexcode_validate_sections($input)
+{
+    if (! is_array($input) || array_values($input) !== $input) {
+        return null;
+    }
+
+    $sections = array();
+    $seen_ids = array();
+
+    foreach ($input as $section) {
+        if (! is_array($section)) {
+            return null;
+        }
+
+        $id = $section['id'] ?? null;
+        $parent_id = $section['parentId'] ?? null;
+
+        // Editorens liste indsætter forældre før børn. Kravet udelukker cirkler og forældreløse sektioner.
+        if (! is_string($id) || ! preg_match('/\A[a-f0-9-]{36}\z/i', $id) || isset($seen_ids[$id])
+            || (null !== $parent_id && (! is_string($parent_id) || ! isset($seen_ids[$parent_id])))) {
+            return null;
+        }
+
+        if (! is_bool($section['fullWidth'] ?? null)) {
+            return null;
+        }
+
+        $layout = array('id' => $id, 'parentId' => $parent_id, 'fullWidth' => $section['fullWidth']);
+        foreach (array('backgroundColor', 'borderColor') as $key) {
+            $value = $section[$key] ?? null;
+            if (! is_string($value) || ! preg_match('/\A#[a-f0-9]{6}\z/i', $value)) {
+                return null;
+            }
+            $layout[$key] = $value;
+        }
+
+        foreach (array('columns', 'gap', 'borderWidth', 'backgroundOpacity') as $key) {
+            $value = $section[$key] ?? null;
+            if (! is_int($value) || $value < ('columns' === $key ? 1 : 0)
+                || $value > ('backgroundOpacity' === $key ? 100 : 9007199254740991)) {
+                return null;
+            }
+            $layout[$key] = $value;
+        }
+
+        $sides = array('top', 'right', 'bottom', 'left');
+        foreach (array('margin' => $sides, 'padding' => $sides, 'borderRadius' => array(
+            'topLeft', 'topRight', 'bottomRight', 'bottomLeft',
+        )) as $property => $keys) {
+            if (! is_array($section[$property] ?? null)) {
+                return null;
+            }
+
+            $layout[$property] = array();
+            foreach ($keys as $key) {
+                $value = $section[$property][$key] ?? null;
+                if (null === $value && 'margin' === $property) {
+                    continue;
+                }
+                if ((! is_int($value) && ! is_float($value)) || ! is_finite($value) || $value < 0
+                    || $value > 9007199254740991) {
+                    return null;
+                }
+                $layout[$property][$key] = $value;
+            }
+        }
+
+        $seen_ids[$id] = true;
+        $sections[] = $layout;
+    }
+
+    return $sections;
+}
+
+function hexcode_render_saved_layout($sections)
+{
+    $by_parent = array();
+    foreach ($sections as $section) {
+        $by_parent[$section['parentId'] ?? ''][] = $section;
+    }
+
+    // Forældre og børn renderes som indhold. Editorens håndtag og dropområder indgår ikke.
+    return '<div class="hexcode-layout" style="display:flex;flex-direction:column;min-width:0">'
+        . hexcode_render_sections($by_parent, '') . '</div>';
+}
+
+function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
+{
+    $html = '';
+    $siblings = $by_parent[$parent_id] ?? array();
+
+    foreach ($siblings as $index => $section) {
+        $full_width = $section['fullWidth'];
+        $root = '' === $parent_id;
+        $margin = $section['margin'];
+        $gutter = $full_width || ! $root ? '0px' : '1.5rem';
+        $top = $in_grid || $full_width || ($siblings[$index - 1]['fullWidth'] ?? false)
+            ? '0px'
+            : ($index ? '0.75rem' : ($root ? '1.5rem' : '0px'));
+        $left = isset($margin['left']) ? $margin['left'] . 'px' : $gutter;
+
+        $style = 'box-sizing:border-box;min-width:0;max-width:none;'
+            . sprintf('background-color:color-mix(in srgb,%s %s%%,transparent);', $section['backgroundColor'], $section['backgroundOpacity'])
+            . 'border:' . $section['borderWidth'] . 'px solid ' . $section['borderColor'] . ';'
+            . 'border-radius:' . implode('px ', $section['borderRadius']) . 'px;'
+            . 'padding:' . implode('px ', $section['padding']) . 'px;'
+            . 'margin-top:' . (isset($margin['top']) ? $margin['top'] . 'px' : $top) . ';'
+            . 'margin-right:' . (isset($margin['right']) ? $margin['right'] . 'px' : $gutter) . ';'
+            . 'margin-bottom:' . ($margin['bottom'] ?? 0) . 'px;';
+
+        if ($root && $full_width) {
+            $horizontal_margin = ($margin['left'] ?? 0) + ($margin['right'] ?? 0);
+            $style .= 'width:max(0px,calc(var(--hexcode-layout-width,100%) - ' . $horizontal_margin . 'px));'
+                . 'margin-left:calc(var(--hexcode-layout-left,0px) + ' . $left . ');';
+        } else {
+            $style .= 'margin-left:' . $left . ';';
+        }
+
+        // De nuværende sektioner er layoutbeholdere og har endnu intet tematisk indhold.
+        $html .= '<div class="hexcode-section"' . ($root && $full_width ? ' data-hexcode-full-width' : '')
+            . ' style="' . esc_attr($style) . '"><div style="display:grid;min-height:4rem;grid-template-columns:repeat('
+            . esc_attr($section['columns']) . ',minmax(0,1fr));gap:' . esc_attr($section['gap']) . 'px">'
+            . hexcode_render_sections($by_parent, $section['id'], $section['columns'] > 1 || $section['gap'] > 0)
+            . '</div></div>';
+    }
+
+    return $html;
+}

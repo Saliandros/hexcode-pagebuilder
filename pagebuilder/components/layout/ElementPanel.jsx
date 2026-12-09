@@ -9,6 +9,17 @@ export default function ElementPanel() {
       <h2 id="elements-heading" className="text-sm font-semibold">
         Elementer
       </h2>
+      <button
+        type="button"
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData('application/x-hexcode-tool', 'section')
+          event.dataTransfer.effectAllowed = 'copy'
+        }}
+        className="mt-4 cursor-grab rounded-md border border-purple-200 bg-white px-3 py-2 text-sm active:cursor-grabbing"
+      >
+        Section
+      </button>
     </aside>
   )
 }

@@ -10,11 +10,16 @@ const editorElement = document.getElementById("hexcode-editor");
 const pageTitle = editorElement.dataset.pageTitle ?? "Forside";
 
 const previewUrl = editorElement.dataset.previewUrl;
+const initialSections = JSON.parse(editorElement.dataset.sections ?? "[]");
 
 createRoot(editorElement).render(
   <App
     pageTitle={pageTitle}
     previewUrl={previewUrl}
     returnUrl={editorElement.dataset.returnUrl}
+    initialSections={initialSections}
+    postId={editorElement.dataset.postId}
+    saveUrl={editorElement.dataset.saveUrl}
+    saveNonce={editorElement.dataset.saveNonce}
   />,
 );
