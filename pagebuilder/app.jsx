@@ -10,6 +10,13 @@ const DEFAULT_SECTION_SETTINGS = {
   fullWidth: false,
   backgroundColor: "#faf5ff",
   backgroundOpacity: 100,
+  columns: 1,
+  gap: 0,
+  borderRadius: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
+  borderWidth: 0,
+  borderColor: "#334155",
+  margin: {},
+  padding: { top: 16, right: 16, bottom: 16, left: 16 },
 };
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
@@ -18,14 +25,24 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   const [activePanel, setActivePanel] = useState("elements");
   const [sections, setSections] = useState([]);
   const [selectedSectionId, setSelectedSectionId] = useState(null);
-  const selectedSection = sections.find((section) => section.id === selectedSectionId);
+  const selectedSection = sections.find(
+    (section) => section.id === selectedSectionId,
+  );
 
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
   const panelLabel = isPanelOpen ? "Skjul sidepanelet" : "Vis sidepanelet";
 
-  function addSection() {
-    const section = { id: crypto.randomUUID(), ...DEFAULT_SECTION_SETTINGS };
-    setSections((current) => [...current, section]);
+  function addSection(parentId = null) {
+    const section = {
+      id: crypto.randomUUID(),
+      parentId,
+      ...DEFAULT_SECTION_SETTINGS,
+    };
+    setSections((current) =>
+      parentId === null || current.some((item) => item.id === parentId)
+        ? [...current, section]
+        : current,
+    );
   }
 
   // Sektionsindstillingerne bruger ID'et fra den sektion, der blev valgt i previewet.
@@ -43,20 +60,32 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   function updateSelectedSection(settings) {
     setSections((current) =>
       current.map((section) =>
-        section.id === selectedSectionId ? { ...section, ...settings } : section,
+        section.id === selectedSectionId
+          ? { ...section, ...settings }
+          : section,
       ),
     );
   }
 
   function removeSelectedSection() {
-    setSections((current) =>
-      current.filter((section) => section.id !== selectedSectionId),
-    );
+    setSections((current) => {
+      const byId = new Map(current.map((section) => [section.id, section]));
+
+      // Fjern også undersektioner, så deres indhold ikke ender uden en forælder.
+      return current.filter((section) => {
+        let ancestor = section;
+        while (ancestor) {
+          if (ancestor.id === selectedSectionId) return false;
+          ancestor = byId.get(ancestor.parentId);
+        }
+        return true;
+      });
+    });
     closeSectionSettings();
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <EditorToolbar
         pageTitle={pageTitle}
         returnUrl={returnUrl}
@@ -69,7 +98,7 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
       {/* Gridet animerer panelets plads, så previewet udvider sig samtidig.
           Panelet bliver i DOM'en under animationen. Inert forhindrer fokus og klik, når det er lukket. */}
       <div
-        className={`grid flex-1 grid-cols-1 grid-rows-[auto_1fr]
+        className={`grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]
           transition-[grid-template-columns] duration-300 ease-in-out
           motion-reduce:transition-none md:grid-rows-1 ${
             isPanelOpen
@@ -80,14 +109,15 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
         <div
           id="editor-side-panel"
           inert={!isPanelOpen}
-          className={`grid min-w-0 overflow-hidden transition-[grid-template-rows]
+          className={`grid min-h-0 min-w-0 overflow-hidden transition-[grid-template-rows]
             duration-300 ease-in-out motion-reduce:transition-none md:grid-rows-1 ${
               isPanelOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
             }`}
         >
           {/* Panelets indhold beholder sin bredde, mens kolonnen animeres. */}
           <div
-            className={`grid min-h-0 overflow-hidden md:w-64 md:motion-safe:transition-transform
+            className={`grid max-h-[45dvh] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain
+              md:max-h-none md:w-64 md:motion-safe:transition-transform
               md:duration-300 md:ease-in-out ${
                 isPanelOpen ? "" : "md:-translate-x-full"
               }`}
@@ -99,10 +129,25 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
                 onBack={closeSectionSettings}
                 onRemove={removeSelectedSection}
                 fullWidth={selectedSection.fullWidth}
-                onFullWidthChange={(fullWidth) => updateSelectedSection({ fullWidth })}
+                onFullWidthChange={(fullWidth) =>
+                  updateSelectedSection({ fullWidth })
+                }
+                columns={selectedSection.columns}
+                onColumnsChange={(columns) =>
+                  updateSelectedSection({ columns })
+                }
+                gap={selectedSection.gap}
+                onGapChange={(gap) => updateSelectedSection({ gap })}
                 backgroundColor={selectedSection.backgroundColor}
                 backgroundOpacity={selectedSection.backgroundOpacity}
                 onBackgroundChange={updateSelectedSection}
+                borderRadius={selectedSection.borderRadius}
+                borderWidth={selectedSection.borderWidth}
+                borderColor={selectedSection.borderColor}
+                onBorderChange={updateSelectedSection}
+                margin={selectedSection.margin}
+                padding={selectedSection.padding}
+                onSpacingChange={updateSelectedSection}
               />
             ) : (
               <ElementPanel />
@@ -110,7 +155,7 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
           </div>
         </div>
 
-        <div className="relative grid min-w-0">
+        <div className="relative grid min-h-0 min-w-0">
           {/* Håndtaget følger previewets venstre kant, når panelet skjules. */}
           <button
             type="button"
@@ -128,7 +173,9 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
           <PreviewCanvas
             previewUrl={previewUrl}
             sections={sections}
-            selectedSectionId={activePanel === "sectionSettings" ? selectedSectionId : null}
+            selectedSectionId={
+              activePanel === "sectionSettings" ? selectedSectionId : null
+            }
             onAddSection={addSection}
             onSelectSection={selectSection}
           />

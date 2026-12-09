@@ -12,7 +12,7 @@ export default function EditorToolbar({
   return (
     // Globale indstillinger.
     // Lilla Baggrund [#a704ec] og Hvid Tekst - Slide Out effekt som viser tekst når man hover.
-    <header className="grid grid-cols-3 items-center gap-2 border-b border-[#3b434d] bg-[#252a31] px-3 py-2">
+    <header className="grid shrink-0 grid-cols-3 items-center gap-2 border-b border-[#3b434d] bg-[#252a31] px-3 py-2">
       <button
         type="button"
         onClick={onOpenGlobalSettings}
