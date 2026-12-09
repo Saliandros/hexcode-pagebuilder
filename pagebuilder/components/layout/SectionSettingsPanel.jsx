@@ -1,6 +1,6 @@
 import React, { useId } from "react";
 import { ArrowLeft } from "lucide-react";
-import { HexAlphaColorPicker } from "react-colorful";
+import { HexAlphaColorPicker, HexColorPicker } from "react-colorful";
 
 const SIDES = [
   ["top", "Top"],
@@ -8,7 +8,39 @@ const SIDES = [
   ["bottom", "Bund"],
   ["left", "Venstre"],
 ];
-const SPACING_FIELDS = [["all", "Alle sider"], ...SIDES];
+const CORNERS = [
+  ["topLeft", "Øverst til venstre"],
+  ["topRight", "Øverst til højre"],
+  ["bottomLeft", "Nederst til venstre"],
+  ["bottomRight", "Nederst til højre"],
+];
+
+function ColorPickerField({ label, color, onChange, Picker, className = "", children }) {
+  const pickerId = useId();
+
+  return (
+    <div className={className}>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span>{label}</span>
+        <button
+          type="button"
+          popoverTarget={pickerId}
+          aria-label={`Vælg ${label.toLowerCase()}`}
+          className="h-8 w-10 cursor-pointer rounded border border-slate-400"
+          style={{ backgroundColor: color }}
+        />
+      </div>
+      <div
+        id={pickerId}
+        popover="auto"
+        className="m-auto rounded-md border border-slate-200 bg-white p-3 shadow-lg [position-area:bottom_span-left]"
+      >
+        <Picker color={color} onChange={onChange} aria-label={label} />
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function SectionSettingsPanel({
   onBack,
@@ -17,14 +49,19 @@ export default function SectionSettingsPanel({
   onFullWidthChange,
   columns,
   onColumnsChange,
+  gap,
+  onGapChange,
   backgroundColor,
   backgroundOpacity,
   onBackgroundChange,
+  borderRadius,
+  borderWidth,
+  borderColor,
+  onBorderChange,
   margin,
   padding,
   onSpacingChange,
 }) {
-  const colorPickerId = useId();
   const alphaHex = Math.round((backgroundOpacity / 100) * 255)
     .toString(16)
     .padStart(2, "0");
@@ -85,36 +122,66 @@ export default function SectionSettingsPanel({
           className="w-16 rounded border border-slate-300 bg-white px-2 py-1"
         />
       </label>
-      <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-        <span>Baggrundsfarve</span>
-        <button
-          type="button"
-          popoverTarget={colorPickerId}
-          aria-label="Vælg baggrundsfarve og uigennemsigtighed"
-          className="h-8 w-10 cursor-pointer rounded border border-slate-400"
-          style={{ backgroundColor: pickerColor }}
+      <label className="mt-4 flex items-center justify-between gap-3 text-sm">
+        Gap (px)
+        <input
+          type="number"
+          min={0}
+          step={1}
+          value={gap}
+          onChange={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            if (Number.isSafeInteger(value) && value >= 0) {
+              onGapChange(value);
+            }
+          }}
+          className="w-16 rounded border border-slate-300 bg-white px-2 py-1"
         />
-      </div>
-      <div
-        id={colorPickerId}
-        popover="auto"
-        className="m-auto rounded-md border border-slate-200 bg-white p-3 shadow-lg [position-area:bottom_span-left]"
+      </label>
+      <ColorPickerField
+        label="Baggrundsfarve"
+        Picker={HexAlphaColorPicker}
+        color={pickerColor}
+        onChange={changeBackground}
+        className="mt-4"
       >
-        <HexAlphaColorPicker
-          color={pickerColor}
-          onChange={changeBackground}
-          aria-label="Baggrundsfarve og uigennemsigtighed"
-        />
         <p className="mt-2 text-sm">
           Uigennemsigtighed · {backgroundOpacity} %
         </p>
-      </div>
+      </ColorPickerField>
+      <fieldset className="mt-4 grid gap-2 text-sm">
+        <legend className="mb-1 font-medium">Kant</legend>
+        <label className="flex items-center justify-between gap-3">
+          Kanttykkelse (px)
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={borderWidth}
+            onChange={(event) => {
+              const nextValue = event.currentTarget.valueAsNumber;
+              if (Number.isSafeInteger(nextValue) && nextValue >= 0) {
+                onBorderChange({ borderWidth: nextValue });
+              }
+            }}
+            className="w-16 rounded border border-slate-300 bg-white px-2 py-1"
+          />
+        </label>
+        <ColorPickerField
+          label="Kantfarve"
+          Picker={HexColorPicker}
+          color={borderColor}
+          onChange={(borderColor) => onBorderChange({ borderColor })}
+        />
+      </fieldset>
       {[
-        ["margin", "Margin", margin],
-        ["padding", "Padding", padding],
-      ].map(([property, label, values]) => {
-        const isUniform = SIDES.every(([side]) => values[side] === values.top);
-        const uniformValue = isUniform ? values.top : undefined;
+        ["borderRadius", "Hjørneradius", borderRadius, CORNERS, "Alle hjørner"],
+        ["margin", "Margin", margin, SIDES, "Alle sider"],
+        ["padding", "Padding", padding, SIDES, "Alle sider"],
+      ].map(([property, label, values, fields, allLabel]) => {
+        const firstValue = values[fields[0][0]];
+        const isUniform = fields.every(([key]) => values[key] === firstValue);
+        const uniformValue = isUniform ? firstValue : undefined;
 
         return (
           <fieldset
@@ -122,7 +189,7 @@ export default function SectionSettingsPanel({
             className="mt-4 grid grid-cols-2 gap-2 text-sm"
           >
             <legend className="mb-1 font-medium">{label} (px)</legend>
-            {SPACING_FIELDS.map(([side, sideLabel]) => (
+            {[["all", allLabel], ...fields].map(([side, sideLabel]) => (
               <label
                 key={side}
                 className={`grid min-w-0 gap-1 ${side === "all" ? "col-span-2" : ""}`}
@@ -144,12 +211,7 @@ export default function SectionSettingsPanel({
                         : 0;
                     const nextValues =
                       side === "all"
-                        ? {
-                            top: value,
-                            right: value,
-                            bottom: value,
-                            left: value,
-                          }
+                        ? Object.fromEntries(fields.map(([key]) => [key, value]))
                         : { ...values, [side]: value };
                     onSpacingChange({ [property]: nextValues });
                   }}

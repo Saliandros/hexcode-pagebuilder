@@ -101,12 +101,12 @@ export default function PreviewCanvas({
       const isDropTarget = section.id === dropTargetId;
       const children = sectionsByParent.get(section.id) ?? [];
       const sectionNumber = parentNumber ? `${parentNumber}.${index + 1}` : `${index + 1}`;
-      const { fullWidth, margin, padding, columns = 1 } = section;
+      const { fullWidth, margin, padding, columns = 1, gap = 0 } = section;
       const usePreviewWidth = fullWidth && !parentNumber;
       // En sektion i fuld bredde støder op til naboen eller previewets top.
       const topSpacing = inGrid || fullWidth || previousSection?.fullWidth
-  ? "0px"
-  : previousSection ? "0.75rem" : parentNumber ? "0px" : "1.5rem";
+        ? "0px"
+        : previousSection ? "0.75rem" : parentNumber ? "0px" : "1.5rem";
       const gutter = fullWidth || parentNumber ? "0px" : "1.5rem";
       const marginLeft = margin.left == null ? gutter : `${margin.left}px`;
 
@@ -116,11 +116,18 @@ export default function PreviewCanvas({
           onDragOver={(event) => handleDragOver(event, section.id)}
           onDragLeave={(event) => handleDragLeave(event, section.id)}
           onDrop={(event) => handleDrop(event, section.id)}
-          className={`group relative max-w-none outline-1 -outline-offset-1
+          className={`group relative box-border max-w-none outline-1 -outline-offset-1
             hover:outline-[#a704ec] focus-within:outline-[#a704ec]
             ${isSelected || isDropTarget ? "outline-[#a704ec]" : "outline-transparent"}`}
           style={{
             backgroundColor: `color-mix(in srgb, ${section.backgroundColor} ${section.backgroundOpacity}%, transparent)`,
+            borderTopLeftRadius: section.borderRadius.topLeft,
+            borderTopRightRadius: section.borderRadius.topRight,
+            borderBottomRightRadius: section.borderRadius.bottomRight,
+            borderBottomLeftRadius: section.borderRadius.bottomLeft,
+            borderWidth: section.borderWidth,
+            borderColor: section.borderColor,
+            borderStyle: "solid",
             marginTop: margin.top == null ? topSpacing : `${margin.top}px`,
             marginRight: margin.right == null ? gutter : `${margin.right}px`,
             marginBottom: `${margin.bottom ?? 0}px`,
@@ -134,24 +141,24 @@ export default function PreviewCanvas({
           }}
         >
           <div
-  className={`grid min-h-16 min-w-0 outline-1 outline-dashed -outline-offset-1 ${
-    isDropTarget
-      ? "outline-[#a704ec] bg-purple-100/40"
-      : isSelected
-        ? "outline-slate-400"
-        : "outline-transparent"
-  }`}
-  style={{
-    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-    backgroundImage:
-      (isSelected || isDropTarget) && columns > 1
-        ? "linear-gradient(to right, transparent calc(100% - 1px), #94a3b8 0)"
-        : undefined,
-    backgroundSize: `${100 / columns}% 100%`,
-  }}
->
-  {renderSections(children, sectionNumber, columns > 1)}
-</div>
+            className={`grid min-h-16 min-w-0 outline-1 outline-dashed -outline-offset-1 ${
+              isDropTarget
+                ? "outline-[#a704ec] bg-purple-100/40"
+                : isSelected ? "outline-slate-400" : "outline-transparent"
+            }`}
+            style={{
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+              gap,
+              // Hver hjælpelinje gentages efter én kolonne plus dens mellemrum.
+              backgroundImage:
+                (isSelected || isDropTarget) && columns > 1
+                  ? "linear-gradient(to right, transparent calc(100% - 1px), #94a3b8 0)"
+                  : undefined,
+              backgroundSize: `calc((100% + ${gap}px) / ${columns}) 100%`,
+            }}
+          >
+            {renderSections(children, sectionNumber, columns > 1 || gap > 0)}
+          </div>
           <button
             type="button"
             onClick={() => onSelectSection(section.id)}
@@ -188,7 +195,7 @@ export default function PreviewCanvas({
   return (
     <main
       aria-label="Forhåndsvisning"
-      className="relative min-h-72 min-w-0 bg-white"
+      className="relative min-h-0 min-w-0 overflow-auto overscroll-contain bg-white"
     >
       {previewUrl ? (
         <>

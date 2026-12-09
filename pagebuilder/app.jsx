@@ -11,6 +11,10 @@ const DEFAULT_SECTION_SETTINGS = {
   backgroundColor: "#faf5ff",
   backgroundOpacity: 100,
   columns: 1,
+  gap: 0,
+  borderRadius: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
+  borderWidth: 0,
+  borderColor: "#334155",
   margin: {},
   padding: { top: 16, right: 16, bottom: 16, left: 16 },
 };
@@ -81,7 +85,7 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <EditorToolbar
         pageTitle={pageTitle}
         returnUrl={returnUrl}
@@ -94,7 +98,7 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
       {/* Gridet animerer panelets plads, så previewet udvider sig samtidig.
           Panelet bliver i DOM'en under animationen. Inert forhindrer fokus og klik, når det er lukket. */}
       <div
-        className={`grid flex-1 grid-cols-1 grid-rows-[auto_1fr]
+        className={`grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]
           transition-[grid-template-columns] duration-300 ease-in-out
           motion-reduce:transition-none md:grid-rows-1 ${
             isPanelOpen
@@ -105,14 +109,15 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
         <div
           id="editor-side-panel"
           inert={!isPanelOpen}
-          className={`grid min-w-0 overflow-hidden transition-[grid-template-rows]
+          className={`grid min-h-0 min-w-0 overflow-hidden transition-[grid-template-rows]
             duration-300 ease-in-out motion-reduce:transition-none md:grid-rows-1 ${
               isPanelOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
             }`}
         >
           {/* Panelets indhold beholder sin bredde, mens kolonnen animeres. */}
           <div
-            className={`grid min-h-0 overflow-hidden md:w-64 md:motion-safe:transition-transform
+            className={`grid max-h-[45dvh] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain
+              md:max-h-none md:w-64 md:motion-safe:transition-transform
               md:duration-300 md:ease-in-out ${
                 isPanelOpen ? "" : "md:-translate-x-full"
               }`}
@@ -131,9 +136,15 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
                 onColumnsChange={(columns) =>
                   updateSelectedSection({ columns })
                 }
+                gap={selectedSection.gap}
+                onGapChange={(gap) => updateSelectedSection({ gap })}
                 backgroundColor={selectedSection.backgroundColor}
                 backgroundOpacity={selectedSection.backgroundOpacity}
                 onBackgroundChange={updateSelectedSection}
+                borderRadius={selectedSection.borderRadius}
+                borderWidth={selectedSection.borderWidth}
+                borderColor={selectedSection.borderColor}
+                onBorderChange={updateSelectedSection}
                 margin={selectedSection.margin}
                 padding={selectedSection.padding}
                 onSpacingChange={updateSelectedSection}
@@ -144,7 +155,7 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
           </div>
         </div>
 
-        <div className="relative grid min-w-0">
+        <div className="relative grid min-h-0 min-w-0">
           {/* Håndtaget følger previewets venstre kant, når panelet skjules. */}
           <button
             type="button"
