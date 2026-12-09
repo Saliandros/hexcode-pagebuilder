@@ -1,18 +1,27 @@
 import React from "react";
-import { X } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle, Save, X } from "lucide-react";
 import hexcodeLogo from "../../../assets/img/logo/HexCode Logo.png";
 
-// Samler genvejen til globale indstillinger og krydset tilbage til WordPress.
-// I denne version er begge genveje en del af layoutet.
+const actionClasses = "grid size-10 shrink-0 place-items-center rounded-md bg-[#414b57] text-white transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+
 export default function EditorToolbar({
   onOpenGlobalSettings,
   pageTitle,
   returnUrl,
+  onSave,
+  saveStatus = "idle",
+  saveMessage,
 }) {
+  const saveFeedback = {
+    saving: "Gemmer…",
+    saved: "Gemt",
+    error: saveMessage || "Kunne ikke gemme. Prøv igen.",
+  }[saveStatus];
+  const SaveIcon = { saving: LoaderCircle, saved: Check, error: CircleAlert }[saveStatus] ?? Save;
   return (
     // Globale indstillinger.
     // Lilla Baggrund [#a704ec] og Hvid Tekst - Slide Out effekt som viser tekst når man hover.
-    <header className="grid shrink-0 grid-cols-3 items-center gap-2 border-b border-[#3b434d] bg-[#252a31] px-3 py-2">
+    <header className="relative z-20 grid shrink-0 grid-cols-[minmax(5.5rem,1fr)_minmax(0,1fr)_minmax(5.5rem,1fr)] items-center gap-2 border-b border-[#3b434d] bg-[#252a31] px-3 py-2">
       <button
         type="button"
         onClick={onOpenGlobalSettings}
@@ -44,21 +53,38 @@ export default function EditorToolbar({
       <p className="truncate text-center text-lg font-medium text-slate-100">
         {pageTitle}
       </p>
-      {/* Tilbage til WordPress. Det grå kryds får en lys baggrund, når musen føres over knappen. */}
-      {/* WordPress leverer adressen til sidelisten, som krydset fører tilbage til. */}
-      <a
-        href={returnUrl}
-        aria-label="Tilbage til WordPress"
-        title="Tilbage til WordPress"
-        className="ml-auto grid size-10 place-items-center rounded-md
-        bg-[#414b57] text-white
-        transition-colors duration-150 motion-reduce:transition-none
-        hover:bg-red-700 hover:text-white
-        focus-visible:bg-red-700
-        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      <div className="flex items-center justify-self-end gap-2">
+        <button
+          type="button"
+          aria-label="Gem"
+          title="Gem"
+          disabled={!onSave || saveStatus === "saving"}
+          onClick={onSave}
+          className={`${actionClasses} hover:bg-green-700 focus-visible:bg-green-700`}
+        >
+          <SaveIcon
+            aria-hidden="true"
+            size={20}
+            className={saveStatus === "saving" ? "motion-safe:animate-spin" : undefined}
+          />
+        </button>
+        <a
+          href={returnUrl}
+          aria-label="Tilbage til WordPress"
+          title="Tilbage til WordPress"
+          className={`${actionClasses} hover:bg-red-700 focus-visible:bg-red-700`}
+        >
+          <X aria-hidden="true" size={20} />
+        </a>
+      </div>
+      <p
+        role="status"
+        className={`absolute top-full right-3 mt-2 max-w-[calc(100%-1.5rem)] rounded-md px-3 py-2 text-sm text-white shadow ${
+          !saveFeedback ? "sr-only" : saveStatus === "error" ? "bg-red-800" : "bg-slate-800"
+        }`}
       >
-        <X aria-hidden="true" size={20} />
-      </a>
+        {saveFeedback}
+      </p>
     </header>
   );
 }

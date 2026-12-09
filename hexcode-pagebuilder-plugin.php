@@ -10,6 +10,8 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/includes/section-layout.php';
+
 // Knyt action=hexcode_edit på admin-post.php til hexcode_render_editor() for indloggede brugere.
 add_action('admin_post_hexcode_edit', 'hexcode_render_editor');
 
@@ -32,6 +34,9 @@ function hexcode_render_editor()
 
     // Hent previewadressen for den side, brugeren må redigere.
     $preview_url = get_preview_post_link($page, array('hexcode_preview' => '1'));
+    // Hent Hexcodes layout for den side, der redigeres.
+    $saved_sections = get_post_meta($page->ID, '_hexcode_sections', true);
+    $saved_sections = is_array($saved_sections) ? array_values($saved_sections) : array();
 
     // Læs filnavnene for det build, der starter fra index.html.
     $manifest_path = plugin_dir_path(__FILE__) . 'dist/.vite/manifest.json';
@@ -66,10 +71,12 @@ function hexcode_render_editor()
         <div
             id="hexcode-editor"
             data-post-id="<?php echo esc_attr($page->ID); ?>"
+            data-save-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
+            data-save-nonce="<?php echo esc_attr(wp_create_nonce('hexcode_save_layout_' . $page->ID)); ?>"
             data-page-title="<?php echo esc_attr($page->post_title); ?>"
             data-preview-url="<?php echo esc_url($preview_url); ?>"
             data-return-url="<?php echo esc_url(admin_url('edit.php?post_type=page')); ?>"
-        ></div>
+            data-sections="<?php echo esc_attr(wp_json_encode($saved_sections)); ?>"></div>
     </body>
 
     </html>
@@ -121,28 +128,45 @@ function hexcode_hide_preview_admin_bar($show_admin_bar)
     return $show_admin_bar;
 }
 
-// Tilføj Hexcodes monteringspunkt, når WordPress viser sidens indhold i previewet.
-add_filter('the_content', 'hexcode_add_preview_mount', 20);
+// Render Hexcodes layout i temaets indholdsområde eller giv editoren et monteringspunkt.
+add_filter('the_content', 'hexcode_render_page_content', 20);
 
-function hexcode_add_preview_mount($content)
+function hexcode_render_page_content($content)
 {
-    if (
-        '1' !== filter_input(INPUT_GET, 'hexcode_preview') ||
-        ! is_preview() ||
-        ! is_singular('page') ||
-        ! is_main_query() ||
-        ! in_the_loop()
-    ) {
+    if (! is_singular('page') || ! is_main_query() || ! in_the_loop() || is_feed()) {
         return $content;
     }
 
-    // Kontrollér, at indholdet tilhører den valgte side, og at brugeren må redigere den.
     $page_id = get_queried_object_id();
 
-    if (get_the_ID() !== $page_id || ! current_user_can('edit_post', $page_id)) {
+    if (get_the_ID() !== $page_id) {
         return $content;
     }
 
-    // Placér Hexcode først i temaets indholdsområde og behold det eksisterende indhold bagefter.
-    return '<div id="hexcode-preview-root"></div>' . $content;
+    if (
+        '1' === filter_input(INPUT_GET, 'hexcode_preview') &&
+        is_preview() &&
+        current_user_can('edit_post', $page_id)
+    ) {
+        return '<div id="hexcode-preview-root"></div>' . $content;
+    }
+
+    if (post_password_required($page_id)) {
+        return $content;
+    }
+
+    $sections = get_post_meta($page_id, '_hexcode_sections', true);
+
+    return is_array($sections) && $sections
+        ? hexcode_render_saved_layout($sections) . $content
+        : $content;
+}
+
+add_action('wp_enqueue_scripts', 'hexcode_enqueue_saved_layout');
+
+function hexcode_enqueue_saved_layout()
+{
+    if (is_singular('page') && get_post_meta(get_queried_object_id(), '_hexcode_sections', true)) {
+        wp_enqueue_script('hexcode-saved-layout', plugin_dir_url(__FILE__) . 'assets/js/saved-layout.js', array(), '1', true);
+    }
 }

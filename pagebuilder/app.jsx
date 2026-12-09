@@ -20,17 +20,50 @@ const DEFAULT_SECTION_SETTINGS = {
 };
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
-export default function App({ pageTitle, previewUrl, returnUrl }) {
+export default function App({ pageTitle, previewUrl, returnUrl, initialSections, postId, saveUrl, saveNonce }) {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("elements");
-  const [sections, setSections] = useState([]);
+  const [sections, setSections] = useState(initialSections);
   const [selectedSectionId, setSelectedSectionId] = useState(null);
+  const [saveState, setSaveState] = useState({ status: "idle" });
   const selectedSection = sections.find(
     (section) => section.id === selectedSectionId,
   );
 
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
   const panelLabel = isPanelOpen ? "Skjul sidepanelet" : "Vis sidepanelet";
+  const saveStatus = saveState.status === "saved" && saveState.sections !== sections
+    ? "idle"
+    : saveState.status;
+
+  async function saveLayout() {
+    if (!saveUrl || saveState.status === "saving") return;
+
+    // Gem øjebliksbilledet fra klikket. Brugeren kan redigere videre imens.
+    const submittedSections = sections;
+    setSaveState({ status: "saving" });
+
+    try {
+      const response = await fetch(saveUrl, {
+        method: "POST",
+        body: new URLSearchParams({
+          action: "hexcode_save_layout",
+          post_id: postId,
+          nonce: saveNonce,
+          sections: JSON.stringify(submittedSections),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result?.success !== true) {
+        setSaveState({ status: "error", message: result?.data?.message });
+        return;
+      }
+
+      setSaveState({ status: "saved", sections: submittedSections });
+    } catch {
+      setSaveState({ status: "error" });
+    }
+  }
 
   function addSection(parentId = null) {
     const section = {
@@ -89,6 +122,9 @@ export default function App({ pageTitle, previewUrl, returnUrl }) {
       <EditorToolbar
         pageTitle={pageTitle}
         returnUrl={returnUrl}
+        onSave={saveUrl ? saveLayout : undefined}
+        saveStatus={saveStatus}
+        saveMessage={saveState.message}
         onOpenGlobalSettings={() => {
           setActivePanel("globalSettings");
           setIsPanelOpen(true);
