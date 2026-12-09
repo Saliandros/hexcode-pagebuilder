@@ -68,14 +68,26 @@ export default function EditorToolbar({
             className={saveStatus === "saving" ? "motion-safe:animate-spin" : undefined}
           />
         </button>
-        <a
-          href={returnUrl}
-          aria-label="Tilbage til WordPress"
-          title="Tilbage til WordPress"
-          className={`${actionClasses} hover:bg-red-700 focus-visible:bg-red-700`}
-        >
-          <X aria-hidden="true" size={20} />
-        </a>
+        {saveStatus === "saving" ? (
+          <button
+            type="button"
+            disabled
+            aria-label="Tilbage til WordPress"
+            title="Tilbage til WordPress"
+            className={`${actionClasses} cursor-not-allowed opacity-50`}
+          >
+            <X aria-hidden="true" size={20} />
+          </button>
+        ) : (
+          <a
+            href={returnUrl}
+            aria-label="Tilbage til WordPress"
+            title="Tilbage til WordPress"
+            className={`${actionClasses} hover:bg-red-700 focus-visible:bg-red-700`}
+          >
+            <X aria-hidden="true" size={20} />
+          </a>
+        )}
       </div>
       <p
         role="status"
