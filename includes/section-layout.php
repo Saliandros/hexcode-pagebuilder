@@ -38,7 +38,7 @@ function hexcode_save_layout()
     }
 
     // update_post_meta() returnerer også false, hvis layoutet allerede er gemt uændret.
-    if (false === update_post_meta($page_id, '_hexcode_sections', $sections)
+    if (false === update_post_meta($page_id, '_hexcode_sections', wp_slash($sections))
         && get_post_meta($page_id, '_hexcode_sections', true) !== $sections) {
         wp_send_json_error(array('message' => 'WordPress kunne ikke gemme layoutet. Prøv igen.'), 500);
     }
@@ -67,12 +67,49 @@ function hexcode_validate_sections($input)
 
         // Editorens liste indsætter forældre før børn. Kravet udelukker cirkler og forældreløse sektioner.
         if (! is_string($id) || ! preg_match('/\A[a-f0-9-]{36}\z/i', $id) || isset($seen_ids[$id])
-            || ! in_array($type, array('section', 'text'), true)
+            || ! in_array($type, array('section', 'text', 'image'), true)
             || (null !== $parent_id && (
                 ! is_string($parent_id) || ! isset($seen_ids[$parent_id])
                 || 'section' !== $seen_ids[$parent_id]
             ))) {
             return null;
+        }
+
+        if ('image' === $type) {
+            $attachment_id = $section['attachmentId'] ?? null;
+            // En tom billedplads kan gemmes, før brugeren vælger en fil.
+            if (null === $parent_id || (null !== $attachment_id && (
+                ! is_int($attachment_id) || $attachment_id < 1
+                || ! wp_attachment_is_image($attachment_id)
+                || ! current_user_can('read_post', $attachment_id)
+            ))) {
+                return null;
+            }
+            $layout = array('id' => $id, 'parentId' => $parent_id, 'type' => $type, 'attachmentId' => $attachment_id);
+            $layout['align'] = $section['align'] ?? 'left';
+            if (! in_array($layout['align'], array('left', 'center', 'right'), true)) {
+                return null;
+            }
+            // Udeladt alt bruger bibliotekets tekst. En tom streng er et bevidst valg.
+            if (isset($section['alt'])) {
+                if (! is_string($section['alt'])) {
+                    return null;
+                }
+                $layout['alt'] = $section['alt'];
+            }
+            foreach (array('width', 'height', 'radius') as $key) {
+                $value = $section[$key] ?? null;
+                if (null === $value) {
+                    continue;
+                }
+                if (! is_int($value) || $value < ('radius' === $key ? 0 : 1) || $value > 9007199254740991) {
+                    return null;
+                }
+                $layout[$key] = $value;
+            }
+            $sections[] = $layout;
+            $seen_ids[$id] = $type;
+            continue;
         }
 
         if ('text' === $type) {
@@ -158,6 +195,13 @@ function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
     $siblings = $by_parent[$parent_id] ?? array();
 
     foreach ($siblings as $index => $section) {
+        if ('image' === ($section['type'] ?? null)) {
+            if ($section['attachmentId']) {
+                $html .= hexcode_render_image($section);
+            }
+            continue;
+        }
+
         if ('text' === ($section['type'] ?? null)) {
             $tag = $section['tag'];
             $html .= '<' . $tag . ' style="white-space:pre-wrap;overflow-wrap:anywhere">'
@@ -200,4 +244,24 @@ function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
     }
 
     return $html;
+}
+
+function hexcode_render_image($image)
+{
+    $align = $image['align'] ?? 'left';
+    $margin = 'center' === $align ? '0 auto' : ('right' === $align ? '0 0 0 auto' : '0 auto 0 0');
+    $width = isset($image['width']) ? (int) $image['width'] . 'px' : 'auto';
+    $height = isset($image['height']) ? (int) $image['height'] . 'px' : 'auto';
+    $attributes = array(
+        'style' => sprintf(
+            'display:block;max-width:100%%;object-fit:cover;width:%s;height:%s;margin:%s;border-radius:%dpx',
+            $width, $height, $margin, $image['radius'] ?? 0
+        ),
+    );
+    if (isset($image['alt'])) {
+        $attributes['alt'] = $image['alt'];
+    }
+
+    $img = wp_get_attachment_image($image['attachmentId'], 'large', false, $attributes);
+    return $img ? '<div style="min-width:0">' . $img . '</div>' : '';
 }

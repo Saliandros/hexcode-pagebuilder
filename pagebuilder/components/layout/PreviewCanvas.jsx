@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Settings } from "lucide-react";
 import Section from "../tools/Section.jsx";
 import TextEditor from "../tools/TextEditor.jsx";
+import ImageEditor from "../tools/ImageEditor.jsx";
 
 export default function PreviewCanvas({
   previewUrl,
@@ -10,6 +11,7 @@ export default function PreviewCanvas({
   selectedSectionId,
   onAddSection,
   onAddText,
+  onAddImage,
   onSelectSection,
 }) {
   const [previewTarget, setPreviewTarget] = useState(null);
@@ -97,7 +99,7 @@ export default function PreviewCanvas({
 
   function handleDrop(event, parentId) {
     const type = event.dataTransfer.getData("application/x-hexcode-tool");
-    if (type !== "section" && type !== "text") return;
+    if (!["section", "text", "image"].includes(type)) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -105,6 +107,8 @@ export default function PreviewCanvas({
 
     if (type === "section") {
       onAddSection(parentId);
+    } else if (parentId !== null && type === "image") {
+      onAddImage(parentId);
     } else if (parentId !== null) {
       onAddText(parentId);
     }
@@ -113,6 +117,16 @@ export default function PreviewCanvas({
   function renderSections(siblings, parentNumber = "", inGrid = false) {
     return siblings.map((section, index) => {
       const isSelected = section.id === selectedSectionId;
+      if (section.type === "image") {
+        return (
+          <ImageEditor
+            key={section.id}
+            image={section}
+            selected={isSelected}
+            onSelect={() => onSelectSection(section.id, "image")}
+          />
+        );
+      }
       if (section.type === "text") {
         return (
           <div

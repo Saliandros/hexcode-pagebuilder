@@ -37,6 +37,14 @@ function hexcode_render_editor()
     // Hent Hexcodes layout for den side, der redigeres.
     $saved_sections = get_post_meta($page->ID, '_hexcode_sections', true);
     $saved_sections = is_array($saved_sections) ? array_values($saved_sections) : array();
+    // URL og alt-tekst hentes fra mediebiblioteket, når editoren åbnes.
+    foreach ($saved_sections as $index => $element) {
+        if ('image' === ($element['type'] ?? null) && ! empty($element['attachmentId'])) {
+            $attachment_id = $element['attachmentId'];
+            $saved_sections[$index]['previewUrl'] = wp_get_attachment_image_url($attachment_id, 'large');
+            $saved_sections[$index]['mediaAlt'] = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+        }
+    }
 
     // Læs filnavnene for det build, der starter fra index.html.
     $manifest_path = plugin_dir_path(__FILE__) . 'dist/.vite/manifest.json';
@@ -51,6 +59,10 @@ function hexcode_render_editor()
 
     // Browseren skal have en URL til filerne i pluginets dist-mappe.
     $build_url = plugin_dir_url(__FILE__) . 'dist/';
+    $can_upload = current_user_can('upload_files');
+    if ($can_upload) {
+        wp_enqueue_media(array('post' => $page->ID));
+    }
 ?>
     <!doctype html>
     <html <?php language_attributes(); ?>>
@@ -64,6 +76,9 @@ function hexcode_render_editor()
             <link rel="stylesheet" data-hexcode-editor-css href="<?php echo esc_url($build_url . $css_file); ?>">
         <?php endforeach; ?>
         <script type="module" src="<?php echo esc_url($build_url . $editor_assets['file']); ?>"></script>
+        <?php if ($can_upload) {
+            wp_print_styles(array('media-views'));
+        } ?>
     </head>
 
     <body>
@@ -77,6 +92,13 @@ function hexcode_render_editor()
             data-preview-url="<?php echo esc_url($preview_url); ?>"
             data-return-url="<?php echo esc_url(admin_url('edit.php?post_type=page')); ?>"
             data-sections="<?php echo esc_attr(wp_json_encode($saved_sections)); ?>"></div>
+        <?php
+        // Editorens eget HTML-dokument har ingen almindelig WordPress-footer.
+        if ($can_upload) {
+            wp_print_media_templates();
+            wp_print_scripts();
+        }
+        ?>
     </body>
 
     </html>
