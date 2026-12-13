@@ -63,18 +63,37 @@ function hexcode_validate_sections($input)
 
         $id = $section['id'] ?? null;
         $parent_id = $section['parentId'] ?? null;
+        $type = $section['type'] ?? 'section';
 
         // Editorens liste indsætter forældre før børn. Kravet udelukker cirkler og forældreløse sektioner.
         if (! is_string($id) || ! preg_match('/\A[a-f0-9-]{36}\z/i', $id) || isset($seen_ids[$id])
-            || (null !== $parent_id && (! is_string($parent_id) || ! isset($seen_ids[$parent_id])))) {
+            || ! in_array($type, array('section', 'text'), true)
+            || (null !== $parent_id && (
+                ! is_string($parent_id) || ! isset($seen_ids[$parent_id])
+                || 'section' !== $seen_ids[$parent_id]
+            ))) {
             return null;
+        }
+
+        if ('text' === $type) {
+            $tag = $section['tag'] ?? null;
+            $text = $section['text'] ?? null;
+            if (! is_string($tag) || ! in_array($tag, array('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'), true)
+                || ! is_string($text)) {
+                return null;
+            }
+
+            $layout = array('id' => $id, 'parentId' => $parent_id, 'type' => $type, 'tag' => $tag, 'text' => $text);
+            $seen_ids[$id] = $type;
+            $sections[] = $layout;
+            continue;
         }
 
         if (! is_bool($section['fullWidth'] ?? null)) {
             return null;
         }
 
-        $layout = array('id' => $id, 'parentId' => $parent_id, 'fullWidth' => $section['fullWidth']);
+        $layout = array('id' => $id, 'parentId' => $parent_id, 'type' => $type, 'fullWidth' => $section['fullWidth']);
         foreach (array('backgroundColor', 'borderColor') as $key) {
             $value = $section[$key] ?? null;
             if (! is_string($value) || ! preg_match('/\A#[a-f0-9]{6}\z/i', $value)) {
@@ -114,7 +133,7 @@ function hexcode_validate_sections($input)
             }
         }
 
-        $seen_ids[$id] = true;
+        $seen_ids[$id] = $type;
         $sections[] = $layout;
     }
 
@@ -139,6 +158,13 @@ function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
     $siblings = $by_parent[$parent_id] ?? array();
 
     foreach ($siblings as $index => $section) {
+        if ('text' === ($section['type'] ?? null)) {
+            $tag = $section['tag'];
+            $html .= '<' . $tag . ' style="white-space:pre-wrap;overflow-wrap:anywhere">'
+                . esc_html($section['text']) . '</' . $tag . '>';
+            continue;
+        }
+
         $full_width = $section['fullWidth'];
         $root = '' === $parent_id;
         $margin = $section['margin'];

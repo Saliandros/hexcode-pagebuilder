@@ -1,5 +1,5 @@
 import React, { useId } from "react";
-import { ArrowLeft } from "lucide-react";
+import SettingsPanelHeading from "./SettingsPanelHeading.jsx";
 import { HexAlphaColorPicker, HexColorPicker } from "react-colorful";
 
 const SIDES = [
@@ -82,19 +82,7 @@ export default function SectionSettingsPanel({
       aria-labelledby="section-settings-title"
       className="bg-[#faf5ff] p-4"
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 id="section-settings-title" className="text-sm font-semibold">
-          Sektionsindstillinger
-        </h2>
-        <button
-          type="button"
-          aria-label="Tilbage til elementer"
-          onClick={onBack}
-          className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-purple-100"
-        >
-          <ArrowLeft size={18} aria-hidden="true" />
-        </button>
-      </div>
+      <SettingsPanelHeading id="section-settings-title" title="Sektionsindstillinger" onBack={onBack} />
       <label className="mt-4 flex items-center justify-between gap-3 text-sm">
         Fuld bredde
         <input
