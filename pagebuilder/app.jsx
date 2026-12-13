@@ -5,6 +5,7 @@ import ElementPanel from "./components/layout/ElementPanel.jsx";
 import PreviewCanvas from "./components/layout/PreviewCanvas.jsx";
 import GlobalSettingsPanel from "./components/layout/GlobalSettingsPanel.jsx";
 import SectionSettingsPanel from "./components/layout/SectionSettingsPanel.jsx";
+import TextSettingsPanel from "./components/layout/TextSettingsPanel.jsx";
 
 const DEFAULT_SECTION_SETTINGS = {
   fullWidth: false,
@@ -20,7 +21,15 @@ const DEFAULT_SECTION_SETTINGS = {
 };
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
-export default function App({ pageTitle, previewUrl, returnUrl, initialSections, postId, saveUrl, saveNonce }) {
+export default function App({
+  pageTitle,
+  previewUrl,
+  returnUrl,
+  initialSections,
+  postId,
+  saveUrl,
+  saveNonce,
+}) {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("elements");
   const [sections, setSections] = useState(initialSections);
@@ -32,9 +41,10 @@ export default function App({ pageTitle, previewUrl, returnUrl, initialSections,
 
   const PanelIcon = isPanelOpen ? ChevronLeft : ChevronRight;
   const panelLabel = isPanelOpen ? "Skjul sidepanelet" : "Vis sidepanelet";
-  const saveStatus = saveState.status === "saved" && saveState.sections !== sections
-    ? "idle"
-    : saveState.status;
+  const saveStatus =
+    saveState.status === "saved" && saveState.sections !== sections
+      ? "idle"
+      : saveState.status;
 
   async function saveLayout() {
     if (!saveUrl || saveState.status === "saving") return;
@@ -65,6 +75,18 @@ export default function App({ pageTitle, previewUrl, returnUrl, initialSections,
     }
   }
 
+  function addText(parentId) {
+    const element = {
+      id: crypto.randomUUID(),
+      parentId,
+      type: "text",
+      tag: "p",
+      text: "Skriv din tekst her",
+    };
+
+    setSections((current) => [...current, element]);
+  }
+
   function addSection(parentId = null) {
     const section = {
       id: crypto.randomUUID(),
@@ -78,10 +100,10 @@ export default function App({ pageTitle, previewUrl, returnUrl, initialSections,
     );
   }
 
-  // Sektionsindstillingerne bruger ID'et fra den sektion, der blev valgt i previewet.
-  function selectSection(sectionId) {
+  // Åbn indstillingerne for det element, der blev valgt i previewet.
+  function selectSection(sectionId, type = "section") {
     setSelectedSectionId(sectionId);
-    setActivePanel("sectionSettings");
+    setActivePanel(type === "text" ? "textSettings" : "sectionSettings");
     setIsPanelOpen(true);
   }
 
@@ -100,7 +122,7 @@ export default function App({ pageTitle, previewUrl, returnUrl, initialSections,
     );
   }
 
-  function removeSelectedSection() {
+  function removeSelectedElement() {
     setSections((current) => {
       const byId = new Map(current.map((section) => [section.id, section]));
 
@@ -160,10 +182,17 @@ export default function App({ pageTitle, previewUrl, returnUrl, initialSections,
           >
             {activePanel === "globalSettings" ? (
               <GlobalSettingsPanel onBack={() => setActivePanel("elements")} />
+            ) : activePanel === "textSettings" && selectedSection?.type === "text" ? (
+              <TextSettingsPanel
+                element={selectedSection}
+                onChange={updateSelectedSection}
+                onBack={closeSectionSettings}
+                onRemove={removeSelectedElement}
+              />
             ) : activePanel === "sectionSettings" && selectedSection ? (
               <SectionSettingsPanel
                 onBack={closeSectionSettings}
-                onRemove={removeSelectedSection}
+                onRemove={removeSelectedElement}
                 fullWidth={selectedSection.fullWidth}
                 onFullWidthChange={(fullWidth) =>
                   updateSelectedSection({ fullWidth })
@@ -210,9 +239,10 @@ export default function App({ pageTitle, previewUrl, returnUrl, initialSections,
             previewUrl={previewUrl}
             sections={sections}
             selectedSectionId={
-              activePanel === "sectionSettings" ? selectedSectionId : null
+              ["sectionSettings", "textSettings"].includes(activePanel) ? selectedSectionId : null
             }
             onAddSection={addSection}
+            onAddText={addText}
             onSelectSection={selectSection}
           />
         </div>

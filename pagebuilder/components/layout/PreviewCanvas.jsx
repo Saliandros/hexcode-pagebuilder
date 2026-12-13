@@ -2,12 +2,14 @@ import React, { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Settings } from "lucide-react";
 import Section from "../tools/Section.jsx";
+import TextEditor from "../tools/TextEditor.jsx";
 
 export default function PreviewCanvas({
   previewUrl,
   sections,
   selectedSectionId,
   onAddSection,
+  onAddText,
   onSelectSection,
 }) {
   const [previewTarget, setPreviewTarget] = useState(null);
@@ -51,7 +53,10 @@ export default function PreviewCanvas({
     function updateFullWidth() {
       // Brug iframe'ens synlige bredde og indholdets faktiske placering i temaet.
       const contentLeft = mount.getBoundingClientRect().left;
-      mount.style.setProperty("--hexcode-preview-width", `${viewport.clientWidth}px`);
+      mount.style.setProperty(
+        "--hexcode-preview-width",
+        `${viewport.clientWidth}px`,
+      );
       mount.style.setProperty("--hexcode-preview-left", `${-contentLeft}px`);
     }
 
@@ -64,15 +69,20 @@ export default function PreviewCanvas({
   }, [previewTarget]);
 
   function connectPreview(event) {
-    const mount = event.currentTarget.contentDocument?.getElementById("hexcode-preview-root");
+    const mount = event.currentTarget.contentDocument?.getElementById(
+      "hexcode-preview-root",
+    );
     setPreviewUnavailable(!mount);
 
     // Afgræns editorens CSS til arbejdsområdet, så temaet beholder sine egne styles.
-    setPreviewTarget(mount ? mount.shadowRoot ?? mount.attachShadow({ mode: "open" }) : null);
+    setPreviewTarget(
+      mount ? (mount.shadowRoot ?? mount.attachShadow({ mode: "open" })) : null,
+    );
   }
 
   function handleDragOver(event, targetId) {
-    if (!event.dataTransfer.types.includes("application/x-hexcode-tool")) return;
+    if (!event.dataTransfer.types.includes("application/x-hexcode-tool"))
+      return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = "copy";
@@ -85,28 +95,66 @@ export default function PreviewCanvas({
     setDropTargetId((current) => (current === targetId ? null : current));
   }
 
-  function handleDrop(event, parentId) {
-    if (event.dataTransfer.getData("application/x-hexcode-tool") !== "section") return;
-    // Drop i den inderste sektion må ikke også oprette en sektion i dens forælder.
-    event.preventDefault();
-    event.stopPropagation();
-    setDropTargetId(null);
+function handleDrop(event, parentId) {
+  const type = event.dataTransfer.getData("application/x-hexcode-tool");
+  if (type !== "section" && type !== "text") return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  setDropTargetId(null);
+
+  if (type === "section") {
     onAddSection(parentId);
+  } else if (parentId !== null) {
+    onAddText(parentId);
   }
+}
 
   function renderSections(siblings, parentNumber = "", inGrid = false) {
     return siblings.map((section, index) => {
-      const previousSection = siblings[index - 1];
       const isSelected = section.id === selectedSectionId;
+      if (section.type === "text") {
+        return (
+          <div
+            key={section.id}
+            className={`group/text relative min-h-8 min-w-0 pr-9 ${
+              isSelected ? "outline-1 outline-[#a704ec]" : ""
+            }`}
+          >
+            <TextEditor tag={section.tag} text={section.text} />
+            <button
+              type="button"
+              aria-label="Rediger tekst"
+              title="Rediger tekst"
+              onClick={() => onSelectSection(section.id, "text")}
+              className={`absolute top-0 right-0 grid size-8 place-items-center rounded-md
+                bg-[#414b57] text-white hover:bg-[#556170]
+                focus-visible:outline-2 focus-visible:outline-[#a704ec] ${
+                  isSelected ? "" : "opacity-0 group-hover/text:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                }`}
+            >
+              <Settings size={16} aria-hidden="true" />
+            </button>
+          </div>
+        );
+      }
+      const previousSection = siblings[index - 1];
       const isDropTarget = section.id === dropTargetId;
       const children = sectionsByParent.get(section.id) ?? [];
-      const sectionNumber = parentNumber ? `${parentNumber}.${index + 1}` : `${index + 1}`;
+      const sectionNumber = parentNumber
+        ? `${parentNumber}.${index + 1}`
+        : `${index + 1}`;
       const { fullWidth, margin, padding, columns = 1, gap = 0 } = section;
       const usePreviewWidth = fullWidth && !parentNumber;
       // En sektion i fuld bredde støder op til naboen eller previewets top.
-      const topSpacing = inGrid || fullWidth || previousSection?.fullWidth
-        ? "0px"
-        : previousSection ? "0.75rem" : parentNumber ? "0px" : "1.5rem";
+      const topSpacing =
+        inGrid || fullWidth || previousSection?.fullWidth
+          ? "0px"
+          : previousSection
+            ? "0.75rem"
+            : parentNumber
+              ? "0px"
+              : "1.5rem";
       const gutter = fullWidth || parentNumber ? "0px" : "1.5rem";
       const marginLeft = margin.left == null ? gutter : `${margin.left}px`;
 
@@ -144,7 +192,9 @@ export default function PreviewCanvas({
             className={`grid min-h-16 min-w-0 outline-1 outline-dashed -outline-offset-1 ${
               isDropTarget
                 ? "outline-[#a704ec] bg-purple-100/40"
-                : isSelected ? "outline-slate-400" : "outline-transparent"
+                : isSelected
+                  ? "outline-slate-400"
+                  : "outline-transparent"
             }`}
             style={{
               gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
@@ -206,21 +256,31 @@ export default function PreviewCanvas({
             className="absolute inset-0 h-full w-full border-0"
           />
           {previewUnavailable && (
-            <p role="status" className="absolute inset-x-0 top-0 bg-white p-3 text-sm text-slate-800">
-              Hexcode kunne ikke finde et redigerbart indholdsområde i forhåndsvisningen.
+            <p
+              role="status"
+              className="absolute inset-x-0 top-0 bg-white p-3 text-sm text-slate-800"
+            >
+              Hexcode kunne ikke finde et redigerbart indholdsområde i
+              forhåndsvisningen.
             </p>
           )}
-          {previewTarget && createPortal(
-            <>
-              {Array.from(document.querySelectorAll("link[data-hexcode-editor-css]"), (link) => (
-                <link key={link.href} rel="stylesheet" href={link.href} />
-              ))}
-              {sectionEditor}
-            </>,
-            previewTarget,
-          )}
+          {previewTarget &&
+            createPortal(
+              <>
+                {Array.from(
+                  document.querySelectorAll("link[data-hexcode-editor-css]"),
+                  (link) => (
+                    <link key={link.href} rel="stylesheet" href={link.href} />
+                  ),
+                )}
+                {sectionEditor}
+              </>,
+              previewTarget,
+            )}
         </>
-      ) : sectionEditor}
+      ) : (
+        sectionEditor
+      )}
     </main>
   );
 }
