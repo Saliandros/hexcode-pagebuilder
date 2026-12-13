@@ -95,20 +95,20 @@ export default function PreviewCanvas({
     setDropTargetId((current) => (current === targetId ? null : current));
   }
 
-function handleDrop(event, parentId) {
-  const type = event.dataTransfer.getData("application/x-hexcode-tool");
-  if (type !== "section" && type !== "text") return;
+  function handleDrop(event, parentId) {
+    const type = event.dataTransfer.getData("application/x-hexcode-tool");
+    if (type !== "section" && type !== "text") return;
 
-  event.preventDefault();
-  event.stopPropagation();
-  setDropTargetId(null);
+    event.preventDefault();
+    event.stopPropagation();
+    setDropTargetId(null);
 
-  if (type === "section") {
-    onAddSection(parentId);
-  } else if (parentId !== null) {
-    onAddText(parentId);
+    if (type === "section") {
+      onAddSection(parentId);
+    } else if (parentId !== null) {
+      onAddText(parentId);
+    }
   }
-}
 
   function renderSections(siblings, parentNumber = "", inGrid = false) {
     return siblings.map((section, index) => {
