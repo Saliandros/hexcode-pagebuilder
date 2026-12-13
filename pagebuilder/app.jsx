@@ -6,6 +6,7 @@ import PreviewCanvas from "./components/layout/PreviewCanvas.jsx";
 import GlobalSettingsPanel from "./components/layout/GlobalSettingsPanel.jsx";
 import SectionSettingsPanel from "./components/layout/SectionSettingsPanel.jsx";
 import TextSettingsPanel from "./components/layout/TextSettingsPanel.jsx";
+import ImageSettingsPanel from "./components/layout/ImageSettingsPanel.jsx";
 
 const DEFAULT_SECTION_SETTINGS = {
   fullWidth: false,
@@ -75,6 +76,13 @@ export default function App({
     }
   }
 
+  function addImage(parentId) {
+    const id = crypto.randomUUID();
+    const image = { id, parentId, type: "image", attachmentId: null };
+    setSections((current) => [...current, image]);
+    selectSection(id, "image");
+  }
+
   function addText(parentId) {
     const element = {
       id: crypto.randomUUID(),
@@ -103,7 +111,7 @@ export default function App({
   // Åbn indstillingerne for det element, der blev valgt i previewet.
   function selectSection(sectionId, type = "section") {
     setSelectedSectionId(sectionId);
-    setActivePanel(type === "text" ? "textSettings" : "sectionSettings");
+    setActivePanel(`${type}Settings`);
     setIsPanelOpen(true);
   }
 
@@ -182,6 +190,14 @@ export default function App({
           >
             {activePanel === "globalSettings" ? (
               <GlobalSettingsPanel onBack={() => setActivePanel("elements")} />
+            ) : activePanel === "imageSettings" && selectedSection?.type === "image" ? (
+              <ImageSettingsPanel
+                key={selectedSection.id}
+                element={selectedSection}
+                onChange={updateSelectedSection}
+                onBack={closeSectionSettings}
+                onRemove={removeSelectedElement}
+              />
             ) : activePanel === "textSettings" && selectedSection?.type === "text" ? (
               <TextSettingsPanel
                 element={selectedSection}
@@ -239,10 +255,11 @@ export default function App({
             previewUrl={previewUrl}
             sections={sections}
             selectedSectionId={
-              ["sectionSettings", "textSettings"].includes(activePanel) ? selectedSectionId : null
+              ["sectionSettings", "textSettings", "imageSettings"].includes(activePanel) ? selectedSectionId : null
             }
             onAddSection={addSection}
             onAddText={addText}
+            onAddImage={addImage}
             onSelectSection={selectSection}
           />
         </div>
