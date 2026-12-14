@@ -7,6 +7,7 @@ import GlobalSettingsPanel from "./components/layout/GlobalSettingsPanel.jsx";
 import SectionSettingsPanel from "./components/layout/SectionSettingsPanel.jsx";
 import TextSettingsPanel from "./components/layout/TextSettingsPanel.jsx";
 import ImageSettingsPanel from "./components/layout/ImageSettingsPanel.jsx";
+import LinkAndButtonSettingsPanel, { isValidDestinationUrl } from "./components/layout/LinkAndButtonSettingsPanel.jsx";
 
 const DEFAULT_SECTION_SETTINGS = {
   fullWidth: false,
@@ -49,6 +50,14 @@ export default function App({
 
   async function saveLayout() {
     if (!saveUrl || saveState.status === "saving") return;
+    const invalid = sections.find((item) =>
+      ["link", "button"].includes(item.type) && !isValidDestinationUrl(item.url),
+    );
+    if (invalid) {
+      selectSection(invalid.id, invalid.type);
+      setSaveState({ status: "error", message: "Ret den markerede webadresse før du gemmer." });
+      return;
+    }
 
     // Gem øjebliksbilledet fra klikket. Brugeren kan redigere videre imens.
     const submittedSections = sections;
@@ -74,6 +83,20 @@ export default function App({
     } catch {
       setSaveState({ status: "error" });
     }
+  }
+
+  function addLinkOrButton(parentId, type) {
+    const id = crypto.randomUUID();
+    const element = { id, parentId, type, text: "Læs mere", url: "" };
+    if (type === "button") {
+      Object.assign(element, {
+        backgroundColor: "#414b57", textColor: "#ffffff",
+        borderColor: "#252a31", borderWidth: 0, radius: 6,
+        fontSize: 16, paddingX: 20, paddingY: 10,
+      });
+    }
+    setSections((current) => [...current, element]);
+    selectSection(id, type);
   }
 
   function addImage(parentId) {
@@ -190,6 +213,13 @@ export default function App({
           >
             {activePanel === "globalSettings" ? (
               <GlobalSettingsPanel onBack={() => setActivePanel("elements")} />
+            ) : ["linkSettings", "buttonSettings"].includes(activePanel) && selectedSection ? (
+              <LinkAndButtonSettingsPanel
+                element={selectedSection}
+                onChange={updateSelectedSection}
+                onBack={closeSectionSettings}
+                onRemove={removeSelectedElement}
+              />
             ) : activePanel === "imageSettings" && selectedSection?.type === "image" ? (
               <ImageSettingsPanel
                 key={selectedSection.id}
@@ -255,11 +285,12 @@ export default function App({
             previewUrl={previewUrl}
             sections={sections}
             selectedSectionId={
-              ["sectionSettings", "textSettings", "imageSettings"].includes(activePanel) ? selectedSectionId : null
+              ["sectionSettings", "textSettings", "imageSettings", "linkSettings", "buttonSettings"].includes(activePanel) ? selectedSectionId : null
             }
             onAddSection={addSection}
             onAddText={addText}
             onAddImage={addImage}
+            onAddLinkOrButton={addLinkOrButton}
             onSelectSection={selectSection}
           />
         </div>

@@ -67,12 +67,22 @@ function hexcode_validate_sections($input)
 
         // Editorens liste indsætter forældre før børn. Kravet udelukker cirkler og forældreløse sektioner.
         if (! is_string($id) || ! preg_match('/\A[a-f0-9-]{36}\z/i', $id) || isset($seen_ids[$id])
-            || ! in_array($type, array('section', 'text', 'image'), true)
+            || ! in_array($type, array('section', 'text', 'image', 'link', 'button'), true)
             || (null !== $parent_id && (
                 ! is_string($parent_id) || ! isset($seen_ids[$parent_id])
                 || 'section' !== $seen_ids[$parent_id]
             ))) {
             return null;
+        }
+
+        if ('link' === $type || 'button' === $type) {
+            $layout = hexcode_validate_link_or_button($section);
+            if (null === $parent_id || null === $layout) {
+                return null;
+            }
+            $seen_ids[$id] = $type;
+            $sections[] = $layout;
+            continue;
         }
 
         if ('image' === $type) {
@@ -177,6 +187,67 @@ function hexcode_validate_sections($input)
     return $sections;
 }
 
+function hexcode_validate_link_or_button($element)
+{
+    if (! is_string($element['text'] ?? null) || ! is_string($element['url'] ?? null)) {
+        return null;
+    }
+
+    $url = trim($element['url']);
+    if ('' !== $url) {
+        $local = preg_match('~^(?:/(?!/)|#)~', $url);
+        $external = preg_match('~^https?://~i', $url) && wp_parse_url($url, PHP_URL_HOST);
+        if ((! $local && ! $external) || preg_match('/[\s\x00-\x1f\x7f]/u', $url) || false !== strpos($url, '\\')) {
+            return null;
+        }
+    }
+    $layout = array(
+        'id' => $element['id'], 'parentId' => $element['parentId'], 'type' => $element['type'],
+        'text' => $element['text'], 'url' => $url,
+    );
+    if ('link' === $element['type']) {
+        return $layout;
+    }
+    foreach (array('backgroundColor', 'textColor', 'borderColor') as $key) {
+        $color = $element[$key] ?? null;
+        if (! is_string($color) || ! preg_match('/\A#[a-f0-9]{6}\z/i', $color)) {
+            return null;
+        }
+        $layout[$key] = $color;
+    }
+    foreach (array('fontSize', 'paddingX', 'paddingY', 'radius', 'borderWidth') as $key) {
+        $value = $element[$key] ?? null;
+        if (! is_int($value) || $value < ('fontSize' === $key ? 1 : 0) || $value > 9007199254740991) {
+            return null;
+        }
+        $layout[$key] = $value;
+    }
+    return $layout;
+}
+
+function hexcode_render_link_or_button($element)
+{
+    // Ufærdige links og knapper kan gemmes i editoren uden at blive vist på siden.
+    $url = esc_url($element['url'], array('http', 'https'));
+    if ('' === $url || '' === trim($element['text'])) {
+        return '';
+    }
+    $style = 'overflow-wrap:anywhere;';
+    if ('button' === $element['type']) {
+        $style .= sprintf(
+            'display:inline-block;box-sizing:border-box;max-width:100%%;text-align:center;text-decoration:none;'
+            . 'background-color:%s;color:%s;border:%dpx solid %s;border-radius:%dpx;'
+            . 'font-size:%dpx;line-height:1.4;padding:%dpx %dpx',
+            $element['backgroundColor'], $element['textColor'], $element['borderWidth'], $element['borderColor'],
+            $element['radius'], $element['fontSize'], $element['paddingY'], $element['paddingX']
+        );
+    } else {
+        $style .= 'color:#1d4ed8;text-decoration:underline';
+    }
+    return '<div style="min-width:0"><a href="' . $url . '" style="' . esc_attr($style) . '">'
+        . esc_html($element['text']) . '</a></div>';
+}
+
 function hexcode_render_saved_layout($sections)
 {
     $by_parent = array();
@@ -195,6 +266,10 @@ function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
     $siblings = $by_parent[$parent_id] ?? array();
 
     foreach ($siblings as $index => $section) {
+        if (in_array($section['type'] ?? null, array('link', 'button'), true)) {
+            $html .= hexcode_render_link_or_button($section);
+            continue;
+        }
         if ('image' === ($section['type'] ?? null)) {
             if ($section['attachmentId']) {
                 $html .= hexcode_render_image($section);
