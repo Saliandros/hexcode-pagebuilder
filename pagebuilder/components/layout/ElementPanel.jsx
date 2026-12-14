@@ -14,6 +14,8 @@ export default function ElementPanel() {
           ["section", "Section"],
           ["text", "Tekst"],
           ["image", "Billede"],
+          ["link", "Link"],
+          ["button", "Knap"],
         ].map(([type, label]) => (
           <button
             key={type}

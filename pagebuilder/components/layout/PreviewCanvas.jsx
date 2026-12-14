@@ -4,6 +4,7 @@ import { Settings } from "lucide-react";
 import Section from "../tools/Section.jsx";
 import TextEditor from "../tools/TextEditor.jsx";
 import ImageEditor from "../tools/ImageEditor.jsx";
+import LinkAndButtonEditor from "../tools/LinkAndButtonEditor.jsx";
 
 export default function PreviewCanvas({
   previewUrl,
@@ -12,6 +13,7 @@ export default function PreviewCanvas({
   onAddSection,
   onAddText,
   onAddImage,
+  onAddLinkOrButton,
   onSelectSection,
 }) {
   const [previewTarget, setPreviewTarget] = useState(null);
@@ -99,7 +101,7 @@ export default function PreviewCanvas({
 
   function handleDrop(event, parentId) {
     const type = event.dataTransfer.getData("application/x-hexcode-tool");
-    if (!["section", "text", "image"].includes(type)) return;
+    if (!["section", "text", "image", "link", "button"].includes(type)) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -107,6 +109,8 @@ export default function PreviewCanvas({
 
     if (type === "section") {
       onAddSection(parentId);
+    } else if (parentId !== null && (type === "link" || type === "button")) {
+      onAddLinkOrButton(parentId, type);
     } else if (parentId !== null && type === "image") {
       onAddImage(parentId);
     } else if (parentId !== null) {
@@ -117,6 +121,16 @@ export default function PreviewCanvas({
   function renderSections(siblings, parentNumber = "", inGrid = false) {
     return siblings.map((section, index) => {
       const isSelected = section.id === selectedSectionId;
+      if (section.type === "link" || section.type === "button") {
+        return (
+          <LinkAndButtonEditor
+            key={section.id}
+            element={section}
+            selected={isSelected}
+            onSelect={() => onSelectSection(section.id, section.type)}
+          />
+        );
+      }
       if (section.type === "image") {
         return (
           <ImageEditor
