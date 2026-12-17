@@ -141,6 +141,13 @@ function hexcode_validate_sections($input)
         }
 
         $layout = array('id' => $id, 'parentId' => $parent_id, 'type' => $type, 'fullWidth' => $section['fullWidth']);
+        // Kortets ramme bruger sektionens layout og rendering.
+        if (isset($section['cardDesign'])) {
+            if ('basic' !== $section['cardDesign']) {
+                return null;
+            }
+            $layout['cardDesign'] = 'basic';
+        }
         foreach (array('backgroundColor', 'borderColor') as $key) {
             $value = $section[$key] ?? null;
             if (! is_string($value) || ! preg_match('/\A#[a-f0-9]{6}\z/i', $value)) {

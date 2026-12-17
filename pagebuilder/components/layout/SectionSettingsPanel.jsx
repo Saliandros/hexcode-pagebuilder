@@ -43,6 +43,9 @@ function ColorPickerField({ label, color, onChange, Picker, className = "", chil
 }
 
 export default function SectionSettingsPanel({
+  cardDesign,
+  cardElements,
+  onSelectElement,
   onBack,
   onRemove,
   fullWidth,
@@ -82,7 +85,25 @@ export default function SectionSettingsPanel({
       aria-labelledby="section-settings-title"
       className="bg-[#faf5ff] p-4"
     >
-      <SettingsPanelHeading id="section-settings-title" title="Sektionsindstillinger" onBack={onBack} />
+      <SettingsPanelHeading id="section-settings-title" title={cardDesign ? "Card · Basic" : "Sektionsindstillinger"} onBack={onBack} />
+      {cardDesign && (
+        <div className="mt-4 grid gap-2 text-sm">
+          <h3 className="font-semibold">Indhold</h3>
+          {cardElements.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectElement(item.id, item.type)}
+              className="rounded-md border border-purple-200 bg-white px-3 py-2 text-left hover:bg-purple-100"
+            >
+              {item.cardDesign ? "Card" : ({
+                image: "Billede", text: "Tekst", button: "Knap (CTA)", link: "Tekstlink",
+              }[item.type] ?? "Sektion")}
+            </button>
+          ))}
+          <h3 className="mt-2 border-t border-purple-200 pt-4 font-semibold">Ramme</h3>
+        </div>
+      )}
       <label className="mt-4 flex items-center justify-between gap-3 text-sm">
         Fuld bredde
         <input
@@ -215,7 +236,7 @@ export default function SectionSettingsPanel({
         onClick={onRemove}
         className="mt-4 text-sm text-red-700 underline"
       >
-        Fjern sektion
+        {cardDesign ? "Fjern kort" : "Fjern sektion"}
       </button>
     </aside>
   );

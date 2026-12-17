@@ -11,13 +11,20 @@ export function isValidDestinationUrl(value) {
 
 const field = "min-w-0 w-full rounded border border-slate-300 bg-white p-2";
 
-export default function LinkAndButtonSettingsPanel({ element, onChange, onBack, onRemove }) {
+export default function LinkAndButtonSettingsPanel({ element, onChange, onTypeChange, onBack, onRemove }) {
   const isButton = element.type === "button";
   const invalid = !isValidDestinationUrl(element.url);
   return (
     <aside aria-labelledby="link-and-button-heading" className="min-w-0 bg-[#faf5ff] p-4 text-sm">
       <SettingsPanelHeading id="link-and-button-heading" title={isButton ? "Knapindstillinger" : "Linkindstillinger"} onBack={onBack} />
       <div className="mt-4 grid gap-3">
+        <label className="grid gap-1">
+          Vis som
+          <select className={field} value={element.type} onChange={(event) => onTypeChange(event.target.value)}>
+            <option value="button">Knap (CTA)</option>
+            <option value="link">Tekstlink</option>
+          </select>
+        </label>
         <label className="grid gap-1">
           {isButton ? "Knaptekst" : "Linktekst"}
           <input className={field} value={element.text} onChange={(e) => onChange({ text: e.target.value })} />

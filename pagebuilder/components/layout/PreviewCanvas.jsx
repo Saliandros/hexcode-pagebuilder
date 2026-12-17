@@ -11,6 +11,7 @@ export default function PreviewCanvas({
   sections,
   selectedSectionId,
   onAddSection,
+  onAddCard,
   onAddText,
   onAddImage,
   onAddLinkOrButton,
@@ -101,13 +102,15 @@ export default function PreviewCanvas({
 
   function handleDrop(event, parentId) {
     const type = event.dataTransfer.getData("application/x-hexcode-tool");
-    if (!["section", "text", "image", "link", "button"].includes(type)) return;
+    if (!["section", "card", "text", "image", "link", "button"].includes(type)) return;
 
     event.preventDefault();
     event.stopPropagation();
     setDropTargetId(null);
 
-    if (type === "section") {
+    if (type === "card") {
+      onAddCard(parentId);
+    } else if (type === "section") {
       onAddSection(parentId);
     } else if (parentId !== null && (type === "link" || type === "button")) {
       onAddLinkOrButton(parentId, type);
@@ -240,8 +243,8 @@ export default function PreviewCanvas({
           <button
             type="button"
             onClick={() => onSelectSection(section.id)}
-            aria-label={`Indstillinger for sektion ${sectionNumber}`}
-            title="Sektionsindstillinger"
+            aria-label={`Indstillinger for ${section.cardDesign ? "kort" : "sektion"} ${sectionNumber}`}
+            title={section.cardDesign ? "Kortindstillinger" : "Sektionsindstillinger"}
             className={`absolute top-0 left-1/2 grid h-8 w-12 -translate-x-1/2
               place-items-center rounded-b-md bg-[#414b57] text-white hover:bg-[#556170]
               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a704ec]
@@ -265,7 +268,7 @@ export default function PreviewCanvas({
         onDragOver={(event) => handleDragOver(event, null)}
         onDrop={(event) => handleDrop(event, null)}
       >
-        Træk en sektion hertil
+        Træk en sektion eller et kort hertil
       </div>
     </div>
   );

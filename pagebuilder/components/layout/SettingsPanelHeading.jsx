@@ -9,7 +9,7 @@ export default function SettingsPanelHeading({ id, title, onBack }) {
       </h2>
       <button
         type="button"
-        aria-label="Tilbage til elementer"
+        aria-label="Tilbage"
         onClick={onBack}
         className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-purple-100"
       >
