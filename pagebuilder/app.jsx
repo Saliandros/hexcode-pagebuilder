@@ -9,18 +9,7 @@ import TextSettingsPanel from "./components/layout/TextSettingsPanel.jsx";
 import ImageSettingsPanel from "./components/layout/ImageSettingsPanel.jsx";
 import LinkAndButtonSettingsPanel, { isValidDestinationUrl } from "./components/layout/LinkAndButtonSettingsPanel.jsx";
 
-const DEFAULT_SECTION_SETTINGS = {
-  fullWidth: false,
-  backgroundColor: "#faf5ff",
-  backgroundOpacity: 100,
-  columns: 1,
-  gap: 0,
-  borderRadius: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
-  borderWidth: 0,
-  borderColor: "#334155",
-  margin: {},
-  padding: { top: 16, right: 16, bottom: 16, left: 16 },
-};
+import { buttonDefaults, createBasicCard, createImage, createLinkOrButton, createSection, createText } from "./createElements.js";
 
 // App styrer pladsen til elementpanelet og forhåndsvisningen.
 export default function App({
@@ -85,45 +74,31 @@ export default function App({
     }
   }
 
+  function addCard(parentId) {
+    const card = createBasicCard(parentId);
+    setSections((current) => [...current, ...card]);
+    selectSection(card[0].id);
+  }
+
   function addLinkOrButton(parentId, type) {
-    const id = crypto.randomUUID();
-    const element = { id, parentId, type, text: "Læs mere", url: "" };
-    if (type === "button") {
-      Object.assign(element, {
-        backgroundColor: "#414b57", textColor: "#ffffff",
-        borderColor: "#252a31", borderWidth: 0, radius: 6,
-        fontSize: 16, paddingX: 20, paddingY: 10,
-      });
-    }
+    const element = createLinkOrButton(parentId, type);
     setSections((current) => [...current, element]);
-    selectSection(id, type);
+    selectSection(element.id, type);
   }
 
   function addImage(parentId) {
-    const id = crypto.randomUUID();
-    const image = { id, parentId, type: "image", attachmentId: null };
+    const image = createImage(parentId);
     setSections((current) => [...current, image]);
-    selectSection(id, "image");
+    selectSection(image.id, "image");
   }
 
   function addText(parentId) {
-    const element = {
-      id: crypto.randomUUID(),
-      parentId,
-      type: "text",
-      tag: "p",
-      text: "Skriv din tekst her",
-    };
-
+    const element = createText(parentId);
     setSections((current) => [...current, element]);
   }
 
   function addSection(parentId = null) {
-    const section = {
-      id: crypto.randomUUID(),
-      parentId,
-      ...DEFAULT_SECTION_SETTINGS,
-    };
+    const section = createSection(parentId);
     setSections((current) =>
       parentId === null || current.some((item) => item.id === parentId)
         ? [...current, section]
@@ -139,6 +114,11 @@ export default function App({
   }
 
   function closeSectionSettings() {
+    const parentCard = sections.find((item) => item.id === selectedSection?.parentId && item.cardDesign);
+    if (parentCard) {
+      selectSection(parentCard.id);
+      return;
+    }
     setSelectedSectionId(null);
     setActivePanel("elements");
   }
@@ -216,6 +196,10 @@ export default function App({
             ) : ["linkSettings", "buttonSettings"].includes(activePanel) && selectedSection ? (
               <LinkAndButtonSettingsPanel
                 element={selectedSection}
+                onTypeChange={(type) => {
+                  updateSelectedSection({ ...buttonDefaults, ...selectedSection, type });
+                  selectSection(selectedSection.id, type);
+                }}
                 onChange={updateSelectedSection}
                 onBack={closeSectionSettings}
                 onRemove={removeSelectedElement}
@@ -237,6 +221,9 @@ export default function App({
               />
             ) : activePanel === "sectionSettings" && selectedSection ? (
               <SectionSettingsPanel
+                cardDesign={selectedSection.cardDesign}
+                cardElements={selectedSection.cardDesign && sections.filter((item) => item.parentId === selectedSection.id)}
+                onSelectElement={selectSection}
                 onBack={closeSectionSettings}
                 onRemove={removeSelectedElement}
                 fullWidth={selectedSection.fullWidth}
@@ -288,6 +275,7 @@ export default function App({
               ["sectionSettings", "textSettings", "imageSettings", "linkSettings", "buttonSettings"].includes(activePanel) ? selectedSectionId : null
             }
             onAddSection={addSection}
+            onAddCard={addCard}
             onAddText={addText}
             onAddImage={addImage}
             onAddLinkOrButton={addLinkOrButton}
