@@ -1,4 +1,4 @@
-// Mål temaets indholdsområde, så fuld bredde flugter med vinduets kanter.
+// Vælg fuld bredde → sektionen skal nå ud til vinduets kanter, selv om temaet har en smal tekstspalte.
 for (const layout of document.querySelectorAll(".hexcode-layout:has(> [data-hexcode-full-width])")) {
   if (layout.firstElementChild.hasAttribute("data-hexcode-full-width")) {
     layout.closest("main")?.style.setProperty("padding-block-start", "0px");
@@ -11,6 +11,7 @@ for (const layout of document.querySelectorAll(".hexcode-layout:has(> [data-hexc
   }
 
   updateFullWidth();
+  // Skift vinduets størrelse → mål igen, så sektionen stadig følger begge kanter.
   const observer = new ResizeObserver(updateFullWidth);
   observer.observe(document.documentElement);
   observer.observe(layout);

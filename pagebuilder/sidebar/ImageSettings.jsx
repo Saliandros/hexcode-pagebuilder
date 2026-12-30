@@ -1,57 +1,40 @@
-import React, { useEffect, useRef } from "react";
+import React from "react";
 
-import SettingsPanelHeading from "./SettingsPanelHeading.jsx";
+import useImagePicker from "../wordpress/useImagePicker.js";
+import SettingsHeading from "./SettingsHeading.jsx";
 
-export default function ImageSettingsPanel({ element, onChange, onBack, onRemove }) {
-  const mediaFrame = useRef(null);
-  const hasMedia = typeof window.wp?.media === "function";
-
-  useEffect(() => () => {
-    mediaFrame.current?.remove();
-    mediaFrame.current = null;
-  }, []);
-
-  function chooseImage() {
-    if (!mediaFrame.current) {
-      const frame = window.wp.media({
-        title: "Vælg eller upload et billede",
-        button: { text: "Vælg billede" },
-        library: { type: "image" },
-        multiple: false,
-      });
-      frame.on("select", () => {
-        const selected = frame.state().get("selection").first();
-        if (!selected) return;
-        const image = selected.toJSON();
-        onChange({
-          attachmentId: image.id,
-          previewUrl: image.sizes?.large?.url ?? image.url,
-          mediaAlt: image.alt ?? "",
-          alt: image.id === element.attachmentId ? element.alt : null,
-        });
-      });
-      mediaFrame.current = frame;
-    }
-    mediaFrame.current.open();
-  }
+export default function ImageSettings({ element, onChange, onBack, onRemove }) {
+  // WordPress indlæser kun mediebiblioteket for brugere med rettigheden upload_files.
+  const { isMediaLibraryAvailable, chooseImage } = useImagePicker(element, onChange);
 
   return (
-    <aside aria-labelledby="image-settings-heading" className="bg-[#faf5ff] p-4">
-      <SettingsPanelHeading id="image-settings-heading" title="Billedindstillinger" onBack={onBack} />
+    <section aria-labelledby="image-settings-heading" className="bg-[#faf5ff] p-4">
+
+      {/* Øverst i sidepanelet → overskrift og pil tilbage til det forrige panel. */}
+      <SettingsHeading id="image-settings-heading" title="Billedindstillinger" onBack={onBack} />
+
+      {/* Åbn mediebibliotek → chooseImage åbner billedvælgeren i WordPress. */}
       <div className="mt-5 border-t border-purple-200 pt-4">
         <button
           type="button"
-          disabled={!hasMedia}
+          disabled={!isMediaLibraryAvailable}
           onClick={chooseImage}
           className="rounded-md bg-[#414b57] px-3 py-2 text-sm text-white hover:bg-[#556170] disabled:opacity-50"
         >
           Åbn mediebibliotek
         </button>
-        {!hasMedia && (
-          <p className="mt-2 text-xs">Kræver WordPress og adgang til at uploade filer.</p>
-        )}
+
+        {/* Udkommenteret besked → knappen er stadig slået fra, hvis mediebiblioteket er utilgængeligt. */}
+        {/* {!isMediaLibraryAvailable && (
+          <p className="mt-2 text-xs">Mediebiblioteket er ikke tilgængeligt.</p>
+        )} */}
       </div>
-      <div className="mt-4 grid gap-4 text-sm">
+
+      {/* Billedindstillinger → onChange sender kun den ændrede værdi til useEditor. */}
+      <fieldset className="mt-4 grid min-w-0 gap-4 text-sm">
+        <legend className="sr-only">Billedegenskaber</legend>
+
+        {/* Alternativ tekst → din tekst gælder kun her. Et tomt felt markerer billedet som dekorativt. */}
         <div>
           <label className="grid gap-1">
             Alternativ tekst
@@ -63,13 +46,18 @@ export default function ImageSettingsPanel({ element, onChange, onBack, onRemove
             />
           </label>
           <p className="mt-1 text-xs text-slate-600">Gælder kun her. Lad feltet stå tomt for et dekorativt billede.</p>
+
+          {/* Brug mediebibliotekets tekst → null fjerner din egen tekst, så feltet viser mediaAlt igen. */}
           {element.alt != null && (
             <button type="button" className="mt-1 text-xs underline" onClick={() => onChange({ alt: null })}>
               Brug mediebibliotekets tekst
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
+
+        {/* Bredde og højde → map opretter ét felt for hvert mål. Ryd feltet for at vælge Auto. */}
+        <fieldset className="grid min-w-0 grid-cols-2 gap-2">
+          <legend className="sr-only">Billedmål</legend>
           {[
             ["width", "Bredde"],
             ["height", "Højde"],
@@ -92,7 +80,9 @@ export default function ImageSettingsPanel({ element, onChange, onBack, onRemove
           <p className="col-span-2 text-xs text-slate-600">
             Lad ét mål stå tomt for at bevare proportionerne. Med begge mål udfyldt beskæres billedet efter behov.
           </p>
-        </div>
+        </fieldset>
+
+        {/* Placering → align gemmer dit valg. aria-pressed markerer den valgte knap. */}
         <fieldset>
           <legend className="mb-1">Placering</legend>
           <div className="flex gap-1">
@@ -108,6 +98,8 @@ export default function ImageSettingsPanel({ element, onChange, onBack, onRemove
             ))}
           </div>
         </fieldset>
+
+        {/* Afrundede hjørner → radius angives i pixels. Vælg 0 for skarpe hjørner. */}
         <label className="grid gap-1">
           Afrundede hjørner (px)
           <input
@@ -122,10 +114,12 @@ export default function ImageSettingsPanel({ element, onChange, onBack, onRemove
             }}
           />
         </label>
-      </div>
+      </fieldset>
+
+      {/* Fjern billede fra siden → filen bliver i mediebiblioteket. */}
       <button type="button" onClick={onRemove} className="mt-4 block text-sm text-red-700 underline">
         Fjern billede fra siden
       </button>
-    </aside>
+    </section>
   );
 }

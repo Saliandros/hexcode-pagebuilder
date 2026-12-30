@@ -12,12 +12,12 @@ if (! defined('ABSPATH')) {
 
 require_once __DIR__ . '/includes/section-layout.php';
 
-// Knyt action=hexcode_edit på admin-post.php til hexcode_render_editor() for indloggede brugere.
+// Klik på “Rediger med Hexcode” → WordPress læser action=hexcode_edit og åbner editoren for den valgte side.
 add_action('admin_post_hexcode_edit', 'hexcode_render_editor');
 
 function hexcode_render_editor()
 {
-    // Læs post_id fra URL'en og kontrollér, at værdien er et heltal.
+    // Åbn editoren via et link → post_id i adressen afgør, hvilken side der skal hentes.
     $post_id = filter_input(INPUT_GET, 'post_id', FILTER_VALIDATE_INT);
     // Slå kun siden op i WordPress, hvis ID'et er positivt.
     $page = $post_id > 0 ? get_post($post_id) : null;
@@ -46,7 +46,8 @@ function hexcode_render_editor()
         }
     }
 
-    // Læs filnavnene for det build, der starter fra index.html.
+    // Start editoren efter et nyt build → Vite kan have ændret filnavnene.
+    // Manifestet fortæller PHP, hvilke JavaScript- og CSS-filer browseren skal hente.
     $manifest_path = plugin_dir_path(__FILE__) . 'dist/.vite/manifest.json';
     $manifest = is_readable($manifest_path)
         ? json_decode(file_get_contents($manifest_path), true)
@@ -85,6 +86,7 @@ function hexcode_render_editor()
         <!-- React finder monteringspunktet via id. data-post-id og data-page-title gør sidens værdier tilgængelige i JavaScript. -->
         <div
             id="hexcode-editor"
+            data-can-upload="<?php echo $can_upload ? '1' : '0'; ?>"
             data-post-id="<?php echo esc_attr($page->ID); ?>"
             data-save-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
             data-save-nonce="<?php echo esc_attr(wp_create_nonce('hexcode_save_layout_' . $page->ID)); ?>"
@@ -106,7 +108,8 @@ function hexcode_render_editor()
     exit;
 }
 
-// 10 er filterets prioritet. 2 betyder, at callbacken får både $actions og $post.
+// Åbn oversigten over sider → WordPress sender links og sideoplysninger for hver række.
+// Vi tilføjer kun Rediger med Hexcode, hvis brugeren må redigere siden.
 add_filter('page_row_actions', 'hexcode_add_page_editor_link', 10, 2);
 
 function hexcode_add_page_editor_link($actions, $post)
@@ -150,7 +153,8 @@ function hexcode_hide_preview_admin_bar($show_admin_bar)
     return $show_admin_bar;
 }
 
-// Render Hexcodes layout i temaets indholdsområde eller giv editoren et monteringspunkt.
+// Åbn forhåndsvisningen → React viser dine ændringer i feltet hexcode-preview-root.
+// Besøg den offentlige side → PHP viser det gemte layout før sidens øvrige indhold.
 add_filter('the_content', 'hexcode_render_page_content', 20);
 
 function hexcode_render_page_content($content)
@@ -189,6 +193,7 @@ add_action('wp_enqueue_scripts', 'hexcode_enqueue_saved_layout');
 function hexcode_enqueue_saved_layout()
 {
     if (is_singular('page') && get_post_meta(get_queried_object_id(), '_hexcode_sections', true)) {
+        wp_enqueue_style('hexcode-typography', plugin_dir_url(__FILE__) . 'assets/css/typography.css', array(), '1');
         wp_enqueue_script('hexcode-saved-layout', plugin_dir_url(__FILE__) . 'assets/js/saved-layout.js', array(), '1', true);
     }
 }

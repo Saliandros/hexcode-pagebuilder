@@ -1,9 +1,11 @@
 import React from "react";
 import { ArrowLeft } from "lucide-react";
 
-export default function SettingsPanelHeading({ id, title, onBack }) {
+// Klik på Tilbage → onBack afgør, om du kommer til kortets indstillinger eller listen over tools.
+// Så kan alle paneler bruge samme tilbageknap.
+export default function SettingsHeading({ id, title, onBack }) {
   return (
-    <div className="flex items-start justify-between gap-2">
+    <header className="flex items-start justify-between gap-2">
       <h2 id={id} className="text-sm font-semibold">
         {title}
       </h2>
@@ -15,6 +17,6 @@ export default function SettingsPanelHeading({ id, title, onBack }) {
       >
         <ArrowLeft size={18} aria-hidden="true" />
       </button>
-    </div>
+    </header>
   );
 }

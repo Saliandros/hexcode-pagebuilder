@@ -1,7 +1,8 @@
 import React from "react";
 
-// I editoren åbner et klik indstillingerne. PHP laver det aktive link på siden.
-export default function LinkAndButtonEditor({ element, selected, onSelect }) {
+// Klik på et link i editoren → åbn indstillingerne, så du bliver på siden.
+// På den offentlige side laver PHP et link, som besøgende kan følge.
+export default function LinkAndButton({ element, selected, onSelect }) {
   const isButton = element.type === "button";
   const style = isButton ? {
     backgroundColor: element.backgroundColor,

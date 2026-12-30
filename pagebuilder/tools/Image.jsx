@@ -1,7 +1,9 @@
 import React from "react";
 import { ImageIcon } from "lucide-react";
 
-export default function ImageEditor({ image, selected, onSelect }) {
+// Tilføj et billede uden at vælge en fil → vis en tom billedplads.
+// Findes der allerede et billed-ID uden en adresse, får du i stedet besked om at vælge et nyt billede.
+export default function Image({ image, selected, onSelect }) {
   return (
     <button
       type="button"

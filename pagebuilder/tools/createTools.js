@@ -36,7 +36,8 @@ export function createLinkOrButton(parentId, type) {
   };
 }
 
-// Et kort samler eksisterende elementer. Rammen skal stå før børnene i layoutet.
+// Træk et kort ind → opret en sektion med billede, tekst og knap.
+// Sektionen står først, så PHP kan finde dens ID, når det tjekker de tre parentId-felter.
 export function createBasicCard(parentId) {
   const frame = {
     ...createSection(parentId),

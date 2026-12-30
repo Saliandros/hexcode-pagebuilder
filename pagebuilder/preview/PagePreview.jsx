@@ -1,12 +1,13 @@
-import React, { useLayoutEffect, useState } from "react";
+import usePreviewFrame from "./usePreviewFrame.js";
+import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { Settings } from "lucide-react";
 import Section from "../tools/Section.jsx";
-import TextEditor from "../tools/TextEditor.jsx";
-import ImageEditor from "../tools/ImageEditor.jsx";
-import LinkAndButtonEditor from "../tools/LinkAndButtonEditor.jsx";
+import Text from "../tools/Text.jsx";
+import Image from "../tools/Image.jsx";
+import LinkAndButton from "../tools/LinkAndButton.jsx";
 
-export default function PreviewCanvas({
+export default function PagePreview({
   previewUrl,
   sections,
   selectedSectionId,
@@ -17,9 +18,9 @@ export default function PreviewCanvas({
   onAddLinkOrButton,
   onSelectSection,
 }) {
-  const [previewTarget, setPreviewTarget] = useState(null);
-  const [previewUnavailable, setPreviewUnavailable] = useState(false);
   const [dropTargetId, setDropTargetId] = useState(null);
+  // Alt indhold ligger i én liste. Vi bruger parentId til at finde ud af, hvad der hører til hver sektion.
+  // Hvis parentId er null, ligger indholdet direkte på siden.
   const sectionsByParent = new Map();
   for (const section of sections) {
     const parentId = section.parentId ?? null;
@@ -30,61 +31,10 @@ export default function PreviewCanvas({
   const rootSections = sectionsByParent.get(null) ?? [];
   const firstSectionIsFullWidth = rootSections[0]?.fullWidth === true;
 
-  useLayoutEffect(() => {
-    const main = previewTarget?.host.closest("main");
-    if (!main || !firstSectionIsFullWidth) return;
+  const { previewTarget, previewUnavailable, connectPreview } = usePreviewFrame(firstSectionIsFullWidth);
 
-    // Fjern temaets indvendige topafstand uden at trække indholdet op over headeren.
-    const property = "padding-block-start";
-    const originalPadding = main.style.getPropertyValue(property);
-    const originalPriority = main.style.getPropertyPriority(property);
-    main.style.setProperty(property, "0px");
-
-    return () => {
-      if (originalPadding) {
-        main.style.setProperty(property, originalPadding, originalPriority);
-      } else {
-        main.style.removeProperty(property);
-      }
-    };
-  }, [previewTarget, firstSectionIsFullWidth]);
-
-  useLayoutEffect(() => {
-    if (!previewTarget) return;
-
-    const mount = previewTarget.host;
-    const viewport = mount.ownerDocument.documentElement;
-
-    function updateFullWidth() {
-      // Brug iframe'ens synlige bredde og indholdets faktiske placering i temaet.
-      const contentLeft = mount.getBoundingClientRect().left;
-      mount.style.setProperty(
-        "--hexcode-preview-width",
-        `${viewport.clientWidth}px`,
-      );
-      mount.style.setProperty("--hexcode-preview-left", `${-contentLeft}px`);
-    }
-
-    updateFullWidth();
-    const observer = new ResizeObserver(updateFullWidth);
-    observer.observe(viewport);
-    observer.observe(mount);
-
-    return () => observer.disconnect();
-  }, [previewTarget]);
-
-  function connectPreview(event) {
-    const mount = event.currentTarget.contentDocument?.getElementById(
-      "hexcode-preview-root",
-    );
-    setPreviewUnavailable(!mount);
-
-    // Afgræns editorens CSS til arbejdsområdet, så temaet beholder sine egne styles.
-    setPreviewTarget(
-      mount ? (mount.shadowRoot ?? mount.attachShadow({ mode: "open" })) : null,
-    );
-  }
-
+  // Træk hen over en sektion → preventDefault tillader, at du slipper dit tool her.
+  // stopPropagation sikrer, at sektionen udenom ikke også bliver markeret.
   function handleDragOver(event, targetId) {
     if (!event.dataTransfer.types.includes("application/x-hexcode-tool"))
       return;
@@ -100,6 +50,7 @@ export default function PreviewCanvas({
     setDropTargetId((current) => (current === targetId ? null : current));
   }
 
+  // Slip et billede i en sektion → ToolList leverer typen “image”, og sektionens ID bliver parentId.
   function handleDrop(event, parentId) {
     const type = event.dataTransfer.getData("application/x-hexcode-tool");
     if (!["section", "card", "text", "image", "link", "button"].includes(type)) return;
@@ -121,12 +72,14 @@ export default function PreviewCanvas({
     }
   }
 
+  // En sektion kan indeholde en anden sektion. Derfor kalder renderSections sig selv
+  // for at vise indholdet i hver sektion, også når flere ligger inde i hinanden.
   function renderSections(siblings, parentNumber = "", inGrid = false) {
     return siblings.map((section, index) => {
       const isSelected = section.id === selectedSectionId;
       if (section.type === "link" || section.type === "button") {
         return (
-          <LinkAndButtonEditor
+          <LinkAndButton
             key={section.id}
             element={section}
             selected={isSelected}
@@ -136,7 +89,7 @@ export default function PreviewCanvas({
       }
       if (section.type === "image") {
         return (
-          <ImageEditor
+          <Image
             key={section.id}
             image={section}
             selected={isSelected}
@@ -152,7 +105,7 @@ export default function PreviewCanvas({
               isSelected ? "outline-1 outline-[#a704ec]" : ""
             }`}
           >
-            <TextEditor tag={section.tag} text={section.text} />
+            <Text tag={section.tag} text={section.text} />
             <button
               type="button"
               aria-label="Rediger tekst"
@@ -177,7 +130,7 @@ export default function PreviewCanvas({
         : `${index + 1}`;
       const { fullWidth, margin, padding, columns = 1, gap = 0 } = section;
       const usePreviewWidth = fullWidth && !parentNumber;
-      // En sektion i fuld bredde støder op til naboen eller previewets top.
+      // En sektion i fuld bredde får ingen ekstra luft over sig.
       const topSpacing =
         inGrid || fullWidth || previousSection?.fullWidth
           ? "0px"
@@ -230,7 +183,7 @@ export default function PreviewCanvas({
             style={{
               gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
               gap,
-              // Hver hjælpelinje gentages efter én kolonne plus dens mellemrum.
+              // Afstanden mellem hjælpelinjerne svarer til bredden på én kolonne plus mellemrummet.
               backgroundImage:
                 (isSelected || isDropTarget) && columns > 1
                   ? "linear-gradient(to right, transparent calc(100% - 1px), #94a3b8 0)"
@@ -261,7 +214,7 @@ export default function PreviewCanvas({
     <div className="flex flex-col pb-6">
       {renderSections(rootSections)}
 
-      <div
+      <p
         className={`mx-6 grid min-h-32 place-items-center border border-dashed border-slate-400 ${
           rootSections.length ? "mt-3" : "mt-6"
         }`}
@@ -269,12 +222,12 @@ export default function PreviewCanvas({
         onDrop={(event) => handleDrop(event, null)}
       >
         Træk en sektion eller et kort hertil
-      </div>
+      </p>
     </div>
   );
 
   return (
-    <main
+    <section
       aria-label="Forhåndsvisning"
       className="relative min-h-0 min-w-0 overflow-auto overscroll-contain bg-white"
     >
@@ -296,6 +249,7 @@ export default function PreviewCanvas({
             </p>
           )}
           {previewTarget &&
+            // createPortal lader React vise det, du redigerer, inde på WordPress-siden i forhåndsvisningen.
             createPortal(
               <>
                 {Array.from(
@@ -312,6 +266,6 @@ export default function PreviewCanvas({
       ) : (
         sectionEditor
       )}
-    </main>
+    </section>
   );
 }

@@ -4,6 +4,8 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+// Klik på Gem → useSaveLayout sender action=hexcode_save_layout.
+// WordPress bruger navnet til at finde funktionen herunder.
 add_action('wp_ajax_hexcode_save_layout', 'hexcode_save_layout');
 
 function hexcode_save_layout()
@@ -19,7 +21,8 @@ function hexcode_save_layout()
         wp_send_json_error(array('message' => 'Siden findes ikke.'), 404);
     }
 
-    // Kontrollér både redigeringsretten og noncen for den konkrete side.
+    // Gem en side → tjek, at noncen passer til handlingen og sidens ID.
+    // Tjek også brugerens rettigheder. En gyldig nonce giver ikke i sig selv adgang til at redigere.
     $nonce = filter_input(INPUT_POST, 'nonce');
     if (! is_string($nonce) || ! wp_verify_nonce($nonce, 'hexcode_save_layout_' . $page_id)
         || ! current_user_can('edit_post', $page_id)) {
@@ -37,7 +40,8 @@ function hexcode_save_layout()
         wp_send_json_error(array('message' => 'Layoutet indeholder ugyldige sektionsdata.'), 400);
     }
 
-    // update_post_meta() returnerer også false, hvis layoutet allerede er gemt uændret.
+    // Klik på Gem uden ændringer → WordPress kan svare false, selv om layoutet allerede er gemt.
+    // Sammenlign med databasen, før vi viser en fejl.
     if (false === update_post_meta($page_id, '_hexcode_sections', wp_slash($sections))
         && get_post_meta($page_id, '_hexcode_sections', true) !== $sections) {
         wp_send_json_error(array('message' => 'WordPress kunne ikke gemme layoutet. Prøv igen.'), 500);
@@ -65,7 +69,8 @@ function hexcode_validate_sections($input)
         $parent_id = $section['parentId'] ?? null;
         $type = $section['type'] ?? 'section';
 
-        // Editorens liste indsætter forældre før børn. Kravet udelukker cirkler og forældreløse sektioner.
+        // Gem et kort → rammen skal stå før billedet, teksten og knappen.
+        // Vi accepterer kun parentId fra en sektion, vi allerede har læst, så ingen kan pege tilbage på sig selv.
         if (! is_string($id) || ! preg_match('/\A[a-f0-9-]{36}\z/i', $id) || isset($seen_ids[$id])
             || ! in_array($type, array('section', 'text', 'image', 'link', 'button'), true)
             || (null !== $parent_id && (
@@ -100,7 +105,8 @@ function hexcode_validate_sections($input)
             if (! in_array($layout['align'], array('left', 'center', 'right'), true)) {
                 return null;
             }
-            // Udeladt alt bruger bibliotekets tekst. En tom streng er et bevidst valg.
+            // Slet alt-teksten → gem den tomme tekst, hvis billedet kun er til pynt.
+            // Vælg mediebibliotekets tekst → udelad feltet, så WordPress kan hente teksten fra billedet.
             if (isset($section['alt'])) {
                 if (! is_string($section['alt'])) {
                     return null;
@@ -286,7 +292,7 @@ function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
 
         if ('text' === ($section['type'] ?? null)) {
             $tag = $section['tag'];
-            $html .= '<' . $tag . ' style="white-space:pre-wrap;overflow-wrap:anywhere">'
+            $html .= '<' . $tag . ' class="hexcode-text">'
                 . esc_html($section['text']) . '</' . $tag . '>';
             continue;
         }
@@ -317,7 +323,8 @@ function hexcode_render_sections($by_parent, $parent_id, $in_grid = false)
             $style .= 'margin-left:' . $left . ';';
         }
 
-        // De nuværende sektioner er layoutbeholdere og har endnu intet tematisk indhold.
+        // Tilføj en sektion med kolonner → brug div til at styre placeringen.
+        // En række kolonner har ikke nødvendigvis sit eget emne eller sin egen overskrift.
         $html .= '<div class="hexcode-section"' . ($root && $full_width ? ' data-hexcode-full-width' : '')
             . ' style="' . esc_attr($style) . '"><div style="display:grid;min-height:4rem;grid-template-columns:repeat('
             . esc_attr($section['columns']) . ',minmax(0,1fr));gap:' . esc_attr($section['gap']) . 'px">'

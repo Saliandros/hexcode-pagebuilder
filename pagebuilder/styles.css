@@ -1,2 +1,4 @@
+/* Start editoren → main.jsx indlæser Tailwind og skrifttypen Montserrat via denne fil. */
 @import "tailwindcss";
+@import "../assets/css/typography.css";
 @import "@fontsource-variable/montserrat";
